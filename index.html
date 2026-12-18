@@ -99,7 +99,7 @@ function show(i){
   $('#num').textContent=`Question ${i+1} of ${ex.qs.length}`;
   $('#imgs').replaceChildren(...(q.image_urls||[]).map(u=>{const im=document.createElement('img');im.src=u;im.alt='Question image';return im}));
   $('#q').textContent=q.body||'';
-  $('#opts').replaceChildren(...(q.options||[]).map((t,k)=>{const b=document.createElement('button');b.className='o'+(a.c===t?' on':'');b.textContent='ABCD'[k]+'. '+t;b.onclick=()=>{cur().c=t;push();show(ex.cur)};return b}));
+  $('#opts').replaceChildren(...(q.options||[]).map((t,k)=>{const b=document.createElement('button');b.className='o'+(a.c===t?' on':'');b.textContent=(t==='ABCD'[k])?t:'ABCD'[k]+'. '+t;const oi=(q.option_images||[])[k];if(oi){const im=document.createElement('img');im.src=oi;im.alt='Option '+'ABCD'[k];im.style.cssText='display:block;max-width:100%;margin-top:6px';b.append(im)}b.onclick=()=>{cur().c=t;push();show(ex.cur)};return b}));
   $('#mark').textContent=a.m?'Unmark review':'Mark for review';
   $('#pal').replaceChildren(...ex.qs.map((x,k)=>{const y=ex.ans[x.id]||{},b=document.createElement('button');b.textContent=k+1;b.className=(y.m?'rev':y.c?'done':ex.seen.has(k)?'seen':'')+(k===i?' cur':'');b.onclick=()=>show(k);return b}));
 }
@@ -161,28 +161,38 @@ function parseCSV(t,d){const rows=[];let r=[],f='',q=false;
     else if(c=='"')q=true;else if(c==d){r.push(f);f=''}
     else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
   if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+function shrink(f){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const s=Math.min(1,1400/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('Could not read image')),'image/jpeg',0.88)};im.onerror=()=>no(new Error('Not an image'));im.src=u})}
 async function tQuestions(sel){
   const {data:ts=[]}=await sb.from('tests').select('id,title').order('id',{ascending:false});
   if(!ts.length)return pane('<p class="box">Create a test first.</p>');
   const id=sel||ts[0].id;
-  const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,answer_keys(correct)').eq('test_id',id).order('position');
+  const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,option_images,answer_keys(correct)').eq('test_id',id).order('position');
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
-  <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |)</small></p>
+  <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |). For a question that is only a picture, leave Question empty, and if the options are inside the picture write A, B, C, D as the options. Then add the pictures with the Add image button below each question.</small></p>
   <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>`+
   qs.map(q=>{const k=Array.isArray(q.answer_keys)?q.answer_keys[0]:q.answer_keys;
-    return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}${(q.image_urls||[]).length?' · has image':''}</small><p style="margin:4px 0">${esc(q.body)}</p><small>${(q.options||[]).map(esc).join(' | ')}</small> <button data-del="${q.id}">Delete</button></div>`}).join(''));
+    const im=q.image_urls||[];return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}</small>${!q.body&&!im.length?' <small style="color:var(--no)">⚠ no text or image yet</small>':''}<p style="margin:4px 0">${esc(q.body)}</p><div class="row">${im.map((u,j)=>`<span><img src="${esc(u)}" alt="" style="height:70px;border:1px solid var(--line);border-radius:6px"><br><button data-rm="${q.id}-${j}">Remove</button></span>`).join('')}</div><small>${(q.options||[]).map(esc).join(' | ')}</small><div class="row"><small>Option pictures:</small>${(q.options||[]).map((_,k)=>{const o=(q.option_images||[])[k];return `<span>${'ABCD'[k]} ${o?`<img src="${esc(o)}" alt="" style="height:50px;vertical-align:middle;border:1px solid var(--line)"><button data-orm="${q.id}-${k}">×</button>`:''}<input type="file" accept="image/*" data-oimg="${q.id}-${k}"></span>`}).join('')}</div><div class="row"><label class="mut">Add image <input type="file" accept="image/*" multiple data-img="${q.id}"></label> <button data-del="${q.id}">Delete question</button></div></div>`}).join(''));
   $('#ts').onchange=e=>tQuestions(+e.target.value);
   $('#fl').onchange=async e=>{const f=e.target.files[0];if(f)$('#csv').value=await f.text()};
   $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this question?'))return;await sb.from('questions').delete().eq('id',+b.dataset.del);tQuestions(id)});
+  $$('[data-img]').forEach(inp=>inp.onchange=async()=>{const qid=+inp.dataset.img,q=qs.find(x=>x.id===qid),urls=[...(q.image_urls||[])];say('Uploading…');
+    for(const f of inp.files){try{const blob=await shrink(f),path=`${id}/${qid}-${Date.now()}-${urls.length}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;urls.push(sb.storage.from('question-images').getPublicUrl(path).data.publicUrl)}catch(e){return say('Upload failed: '+(e.message||e),1)}}
+    const {error}=await sb.from('questions').update({image_urls:urls}).eq('id',qid);say(error?error.message:'Image added',!!error);if(!error)tQuestions(id)});
+  $$('[data-rm]').forEach(b=>b.onclick=async()=>{const [qid,j]=b.dataset.rm.split('-').map(Number),q=qs.find(x=>x.id===qid),urls=(q.image_urls||[]).filter((_,i)=>i!==j);await sb.from('questions').update({image_urls:urls.length?urls:null}).eq('id',qid);tQuestions(id)});
+  $$('[data-oimg]').forEach(inp=>inp.onchange=async()=>{const [qid,k]=inp.dataset.oimg.split('-').map(Number),q=qs.find(x=>x.id===qid),f=inp.files[0];if(!f)return;say('Uploading…');
+    const oi=[...(q.option_images||[])];while(oi.length<(q.options||[]).length)oi.push(null);
+    try{const blob=await shrink(f),path=`${id}/${qid}-opt${k}-${Date.now()}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;oi[k]=sb.storage.from('question-images').getPublicUrl(path).data.publicUrl}catch(e){return say('Upload failed: '+(e.message||e),1)}
+    const {error}=await sb.from('questions').update({option_images:oi}).eq('id',qid);say(error?error.message:'Option picture added',!!error);if(!error)tQuestions(id)});
+  $$('[data-orm]').forEach(b=>b.onclick=async()=>{const [qid,k]=b.dataset.orm.split('-').map(Number),q=qs.find(x=>x.id===qid),oi=[...(q.option_images||[])];oi[k]=null;await sb.from('questions').update({option_images:oi.some(Boolean)?oi:null}).eq('id',qid);tQuestions(id)});
   $('#up').onclick=async()=>{
     const raw=$('#csv').value;if(!raw.trim())return say('Paste your questions first',1);
     const d=raw.split('\n')[0].includes('\t')?'\t':',';const rows=parseCSV(raw,d);
     if(/^question/i.test((rows[0]||[''])[0]))rows.shift();
     let pos=qs.reduce((m,q)=>Math.max(m,q.position),0);const items=[],bad=[];
     rows.forEach((r,i)=>{const opts=r.slice(1,5).map(x=>(x||'').trim()),L='ABCD'.indexOf((r[5]||'').trim().toUpperCase()),imgs=(r[6]||'').split('|').map(s=>s.trim()).filter(Boolean),body=(r[0]||'').trim(),o=opts.filter(Boolean);
-      if((!body&&!imgs.length)||o.length<2||L<0||!opts[L]||new Set(o).size!==o.length)return bad.push(i+1);
+      if(o.length<2||L<0||!opts[L]||new Set(o).size!==o.length)return bad.push(i+1);
       items.push({q:{test_id:id,position:++pos,body:body||null,image_urls:imgs.length?imgs:null,options:o},correct:opts[L]})});
-    if(bad.length)return say('Nothing added. Please check row(s): '+bad.join(', ')+' (need question, 2+ different options, and a correct letter).',1);
+    if(bad.length)return say('Nothing added. Please check row(s): '+bad.join(', ')+' (need 2+ different options and a correct letter).',1);
     if(!items.length)return say('No questions found',1);
     const {data,error}=await sb.from('questions').insert(items.map(x=>x.q)).select('id,position');
     if(error)return say(error.message,1);
