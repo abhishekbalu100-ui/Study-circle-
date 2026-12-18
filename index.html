@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>NEET/JEE Study Circle</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#5d6b7a;--line:#d5dce3;--acc:#1d5fbf;--ok:#1e8e4e;--no:#c6392c;--rev:#7a4bb3}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#19212a;--ink:#e8edf2;--mut:#9aa8b6;--line:#32404e;--acc:#5b9bf0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 12px;background:var(--card);color:var(--ink);margin:3px 0}
+textarea,input[type=text],input[type=password],input[type=number],input:not([type]){width:100%}
+button{cursor:pointer}.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px auto;max-width:960px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.row input{width:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:960px;margin:10px auto;padding:0 12px}
+small,.mut{color:var(--mut)}#note{max-width:960px;margin:6px auto;padding:0 14px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}.sc{overflow-x:auto}
+main{display:flex;flex-wrap:wrap;align-items:flex-start;max-width:1000px;margin:auto}#qbox{flex:3 1 420px}#side{flex:1 1 220px}
+.o{display:block;width:100%;text-align:left;margin:8px 0}.o.on{border:2px solid var(--acc);font-weight:600}
+#pal{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#pal button{padding:8px 0}
+#pal .seen{background:var(--no);color:#fff}#pal .done{background:var(--ok);color:#fff}#pal .rev{background:var(--rev);color:#fff}#pal .cur{outline:3px solid var(--acc)}
+#imgs img{max-width:100%;display:block;margin:8px 0}#time{font-weight:700;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL='https://gkpltpugzrywvowmwzyh.supabase.co',SB_KEY='sb_publishable_bpLzHKb2Ge1dedR0aR46Bw_yTsnu00N';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=(s,r=document)=>r.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const view=h=>{$('#app').innerHTML=h};const pane=h=>{$('#pane').innerHTML=h};
+const say=(t,bad)=>{const n=$('#note');if(n){n.textContent=t;n.style.color=bad?'var(--no)':'var(--ok)'}};
+const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+const loc=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
+const DOMAIN='@students.studycircle.in';
+const toEmail=v=>v.includes('@')?v.trim():v.trim().toLowerCase().replace(/\s+/g,'')+DOMAIN;
+let ME=null,ex=null,tick=null;
+
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return loginView();
+  const {data:me}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+  if(!me||!me.active){await sb.auth.signOut();return loginView('Your account is not active. Please contact your institute.')}
+  ME=me;me.role==='admin'?adminView():studentHome();
+}
+async function logout(){clearInterval(tick);await sb.auth.signOut();ME=null;loginView()}
+function loginView(m){
+  view(`<div class="box" style="max-width:420px;margin-top:40px"><h1 style="margin:0 0 4px;font-size:22px">NEET/JEE Study Circle</h1><p class="mut" style="margin-top:0">Online test portal</p>
+  <form id="lf"><input id="u" placeholder="Roll number (admin: email)" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+  <button class="p" style="width:100%">Log in</button></form><p id="note">${esc(m||'')}</p><small>Forgot your password? Contact your institute.</small></div>`);
+  $('#note').style.color='var(--no)';
+  $('#lf').onsubmit=async e=>{e.preventDefault();say('Logging in…');
+    const {error}=await sb.auth.signInWithPassword({email:toEmail($('#u').value),password:$('#pw').value});
+    if(error)return say('Wrong roll number or password',1);boot()};
+}
+
+/* ---------- STUDENT ---------- */
+async function studentHome(){
+  clearInterval(tick);ex=null;
+  view(`<header><b>NEET/JEE Study Circle</b><span>${esc(ME.full_name||ME.roll_no)} <button id="lo">Log out</button></span></header><p id="note"></p><div id="list" class="box">Loading…</div>`);
+  $('#lo').onclick=logout;
+  const [t,a,r]=await Promise.all([sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false}),sb.from('attempts').select('*'),sb.from('results').select('*')]);
+  if(t.error)return say(t.error.message,1);
+  const now=Date.now(),tests=t.data||[];
+  $('#list').innerHTML=tests.length?tests.map(x=>{
+    const s=x.test_slots[0],at=(a.data||[]).find(y=>y.test_id==x.id),res=(r.data||[]).find(y=>y.test_id==x.id);
+    let st;
+    if(at&&at.submitted_at)st=res?`<b>Your score: ${res.score}</b>`:'Submitted. Results will be released later.';
+    else if(at)st=`<button class="p" data-go="${x.id}">Resume test</button>`;
+    else if(now<new Date(s.starts_at))st='Opens '+fmt(s.starts_at);
+    else if(now>new Date(s.ends_at))st='Closed';
+    else st=`<button class="p" data-go="${x.id}">Start test</button>`;
+    return `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px"><div><b>${esc(x.title)}</b><br><small>${x.exam} · ${x.minutes} min · Correct +${x.marks_right}, wrong ${x.marks_wrong}<br>${fmt(s.starts_at)} to ${fmt(s.ends_at)}</small></div><div>${st}</div></div>`}).join(''):'No tests are assigned to you yet.';
+  $$('[data-go]').forEach(b=>b.onclick=()=>startExam(tests.find(x=>x.id==b.dataset.go)));
+}
+async function startExam(t){
+  say('Starting…');
+  const {data:att,error}=await sb.rpc('start_test',{p_test_id:t.id});
+  if(error)return say(error.message,1);
+  const [qs,rs]=await Promise.all([sb.from('questions').select('*').eq('test_id',t.id).order('position'),sb.from('responses').select('*').eq('attempt_id',att.id)]);
+  if(qs.error)return say(qs.error.message,1);
+  const ans={};(rs.data||[]).forEach(r=>ans[r.question_id]={c:r.chosen,m:r.marked});
+  ex={t,att,qs:qs.data,ans,cur:0,seen:new Set([0]),pend:new Set(),busy:false,done:false,end:new Date(att.started_at).getTime()+t.minutes*60000,sure:false};
+  view(`<header><span>${esc(ME.full_name||ME.roll_no)} · ${esc(t.title)}</span><span id="time"></span></header>
+  <main><section id="qbox" class="box"><small id="num"></small><div id="imgs"></div><p id="q" style="white-space:pre-wrap"></p><div id="opts"></div>
+  <div class="row"><button id="prev">Previous</button><button id="clear">Clear</button><button id="mark">Mark for review</button><button class="p" id="next">Save &amp; next</button></div><p><small id="sv"></small></p></section>
+  <aside id="side" class="box"><div id="pal"></div><p><small>Green: answered · Red: seen, blank · Purple: review</small></p><button class="p" id="submit">Submit test</button></aside></main>`);
+  $('#prev').onclick=()=>show(Math.max(0,ex.cur-1));
+  $('#next').onclick=()=>show(Math.min(ex.qs.length-1,ex.cur+1));
+  $('#clear').onclick=()=>{cur().c=null;push();show(ex.cur)};
+  $('#mark').onclick=()=>{cur().m=!cur().m;push();show(ex.cur)};
+  $('#submit').onclick=()=>{if(ex.sure)return finish();ex.sure=true;$('#submit').textContent='Tap again to submit';setTimeout(()=>{if(ex){ex.sure=false;$('#submit').textContent='Submit test'}},3000)};
+  clearInterval(tick);tick=setInterval(clock,500);clock();
+  if(ex.qs.length)show(0);else $('#q').textContent='No questions in this test yet.';
+}
+const cur=()=>{const q=ex.qs[ex.cur];return ex.ans[q.id]=ex.ans[q.id]||{}};
+function show(i){
+  ex.cur=i;ex.seen.add(i);const q=ex.qs[i],a=ex.ans[q.id]||{};
+  $('#num').textContent=`Question ${i+1} of ${ex.qs.length}`;
+  $('#imgs').replaceChildren(...(q.image_urls||[]).map(u=>{const im=document.createElement('img');im.src=u;im.alt='Question image';return im}));
+  $('#q').textContent=q.body||'';
+  $('#opts').replaceChildren(...(q.options||[]).map((t,k)=>{const b=document.createElement('button');b.className='o'+(a.c===t?' on':'');b.textContent='ABCD'[k]+'. '+t;b.onclick=()=>{cur().c=t;push();show(ex.cur)};return b}));
+  $('#mark').textContent=a.m?'Unmark review':'Mark for review';
+  $('#pal').replaceChildren(...ex.qs.map((x,k)=>{const y=ex.ans[x.id]||{},b=document.createElement('button');b.textContent=k+1;b.className=(y.m?'rev':y.c?'done':ex.seen.has(k)?'seen':'')+(k===i?' cur':'');b.onclick=()=>show(k);return b}));
+}
+function push(){ex.pend.add(ex.qs[ex.cur].id);flush()}
+async function flush(){
+  if(!ex||ex.busy)return;ex.busy=true;
+  for(const qid of [...ex.pend]){const a=ex.ans[qid]||{};
+    const {error}=await sb.rpc('save_answer',{p_attempt:ex.att.id,p_question:qid,p_chosen:a.c??null,p_marked:!!a.m});
+    if(!error||/closed|over/i.test(error.message))ex.pend.delete(qid);}
+  ex.busy=false;const s=$('#sv');if(s){s.textContent=ex.pend.size?'Not saved yet. Check your internet; we keep trying.':'All answers saved';s.style.color=ex.pend.size?'var(--no)':'var(--ok)'}
+}
+function clock(){
+  if(!ex)return;const s=Math.max(0,Math.ceil((ex.end-Date.now())/1000));
+  const t=$('#time');if(t)t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
+  if(!s)finish();else if(ex.pend.size&&!ex.busy&&s%8===0)flush();
+}
+async function finish(){
+  if(!ex||ex.done)return;ex.done=true;clearInterval(tick);
+  view('<div class="box" style="margin-top:40px"><p id="note">Submitting your test…</p></div>');
+  for(let i=0;i<4&&ex.pend.size;i++){ex.busy=false;await flush();if(ex.pend.size)await new Promise(r=>setTimeout(r,2000))}
+  let err;for(let i=0;i<4;i++){({error:err}=await sb.rpc('submit_test',{p_attempt:ex.att.id}));if(!err)break;await new Promise(r=>setTimeout(r,2000))}
+  if(err){ex.done=false;view(`<div class="box" style="margin-top:40px"><p style="color:var(--no)">Could not submit: ${esc(err.message)}. Check your internet and try again.</p><button class="p" id="rt">Try again</button></div>`);$('#rt').onclick=finish;return}
+  ex=null;view('<div class="box" style="margin-top:40px;max-width:520px"><h2>Test submitted</h2><p>Your answers are saved. Results will appear on your home page once the institute releases them.</p><button class="p" id="hm">Back to home</button></div>');
+  $('#hm').onclick=studentHome;
+}
+
+/* ---------- ADMIN ---------- */
+function adminView(tab='tests'){
+  view(`<header><b>NEET/JEE Study Circle · Admin</b><button id="lo">Log out</button></header>
+  <div class="tabs">${['tests','questions','students','results'].map(t=>`<button data-t="${t}" class="${t==tab?'p':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><p id="note"></p><div id="pane"></div>`);
+  $('#lo').onclick=logout;$$('.tabs button').forEach(b=>b.onclick=()=>adminView(b.dataset.t));
+  ({tests:tTests,questions:tQuestions,students:tStudents,results:tResults})[tab]();
+}
+async function tTests(){
+  const {data:ts=[],error}=await sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false});
+  if(error)return say(error.message,1);
+  pane(`<form id="nt" class="box"><h3 style="margin-top:0">New test</h3><input name="title" placeholder="Test name, e.g. NEET Biology Mock 1" required>
+  <div class="row"><select name="exam"><option>NEET</option><option>JEE</option><option>KCET</option></select>
+  <label>Minutes <input name="minutes" type="number" value="180" style="width:90px" required></label>
+  <label>Right <input name="r" type="number" step="0.25" value="4" style="width:80px"></label>
+  <label>Wrong <input name="w" type="number" step="0.25" value="-1" style="width:80px"></label></div><button class="p">Create test</button></form>`+
+  ts.map(t=>{const sl=n=>t.test_slots.find(s=>s.slot==n)||{};
+    return `<div class="box"><b>${esc(t.title)}</b> <small>${t.exam} · ${t.minutes} min · +${t.marks_right}/${t.marks_wrong}</small>
+    ${[1,2].map(n=>`<div class="row"><b>Slot ${n}</b><small>start</small><input type="datetime-local" data-s="${t.id}-${n}-a" value="${sl(n).starts_at?loc(sl(n).starts_at):''}"><small>end</small><input type="datetime-local" data-s="${t.id}-${n}-b" value="${sl(n).ends_at?loc(sl(n).ends_at):''}"><button data-save="${t.id}-${n}">Save</button></div>`).join('')}
+    <div class="row"><label><input type="checkbox" data-vis="${t.id}" ${t.results_visible?'checked':''}> Show results to students</label></div></div>`}).join(''));
+  $('#nt').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
+    const {error}=await sb.from('tests').insert({title:f.get('title'),exam:f.get('exam'),minutes:+f.get('minutes'),marks_right:+f.get('r'),marks_wrong:+f.get('w')});
+    error?say(error.message,1):tTests()};
+  $$('[data-save]').forEach(b=>b.onclick=async()=>{const [id,n]=b.dataset.save.split('-'),a=$(`[data-s="${id}-${n}-a"]`).value,z=$(`[data-s="${id}-${n}-b"]`).value;
+    if(!a||!z)return say('Set both start and end time',1);if(new Date(z)<=new Date(a))return say('End must be after start',1);
+    const {error}=await sb.from('test_slots').upsert({test_id:+id,slot:+n,starts_at:new Date(a).toISOString(),ends_at:new Date(z).toISOString()});
+    say(error?error.message:'Saved slot '+n,!!error)});
+  $$('[data-vis]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({results_visible:c.checked}).eq('id',+c.dataset.vis);
+    say(error?error.message:c.checked?'Results are now visible to students':'Results hidden',!!error)});
+}
+function parseCSV(t,d){const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c=='"')q=true;else if(c==d){r.push(f);f=''}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+  if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+async function tQuestions(sel){
+  const {data:ts=[]}=await sb.from('tests').select('id,title').order('id',{ascending:false});
+  if(!ts.length)return pane('<p class="box">Create a test first.</p>');
+  const id=sel||ts[0].id;
+  const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,answer_keys(correct)').eq('test_id',id).order('position');
+  pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
+  <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |)</small></p>
+  <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>`+
+  qs.map(q=>{const k=Array.isArray(q.answer_keys)?q.answer_keys[0]:q.answer_keys;
+    return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}${(q.image_urls||[]).length?' · has image':''}</small><p style="margin:4px 0">${esc(q.body)}</p><small>${(q.options||[]).map(esc).join(' | ')}</small> <button data-del="${q.id}">Delete</button></div>`}).join(''));
+  $('#ts').onchange=e=>tQuestions(+e.target.value);
+  $('#fl').onchange=async e=>{const f=e.target.files[0];if(f)$('#csv').value=await f.text()};
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this question?'))return;await sb.from('questions').delete().eq('id',+b.dataset.del);tQuestions(id)});
+  $('#up').onclick=async()=>{
+    const raw=$('#csv').value;if(!raw.trim())return say('Paste your questions first',1);
+    const d=raw.split('\n')[0].includes('\t')?'\t':',';const rows=parseCSV(raw,d);
+    if(/^question/i.test((rows[0]||[''])[0]))rows.shift();
+    let pos=qs.reduce((m,q)=>Math.max(m,q.position),0);const items=[],bad=[];
+    rows.forEach((r,i)=>{const opts=r.slice(1,5).map(x=>(x||'').trim()),L='ABCD'.indexOf((r[5]||'').trim().toUpperCase()),imgs=(r[6]||'').split('|').map(s=>s.trim()).filter(Boolean),body=(r[0]||'').trim(),o=opts.filter(Boolean);
+      if((!body&&!imgs.length)||o.length<2||L<0||!opts[L]||new Set(o).size!==o.length)return bad.push(i+1);
+      items.push({q:{test_id:id,position:++pos,body:body||null,image_urls:imgs.length?imgs:null,options:o},correct:opts[L]})});
+    if(bad.length)return say('Nothing added. Please check row(s): '+bad.join(', ')+' (need question, 2+ different options, and a correct letter).',1);
+    if(!items.length)return say('No questions found',1);
+    const {data,error}=await sb.from('questions').insert(items.map(x=>x.q)).select('id,position');
+    if(error)return say(error.message,1);
+    const byPos=Object.fromEntries(data.map(x=>[x.position,x.id]));
+    const {error:e2}=await sb.from('answer_keys').insert(items.map(x=>({question_id:byPos[x.q.position],correct:x.correct})));
+    if(e2)return say('Questions added but answers failed: '+e2.message,1);
+    say(`Added ${items.length} questions`);tQuestions(id)};
+}
+async function tStudents(){
+  const {data:ps=[],error}=await sb.from('profiles').select('*').eq('role','student').order('roll_no');
+  if(error)return say(error.message,1);
+  pane(`<div class="box"><h3 style="margin-top:0">Add students</h3><small>One student per line: roll number, name, slot (1 or 2), password</small>
+  <textarea id="bulk" rows="5" placeholder="NEET001, Anita Rao, 1, Pass@1234"></textarea><button class="p" id="add">Create logins</button></div>
+  <div class="box"><small>${ps.length} students</small><div class="sc"><table><tr><th>Roll</th><th>Name</th><th>Slot</th><th>Active</th><th></th></tr>`+
+  ps.map(p=>`<tr><td>${esc(p.roll_no)}</td><td>${esc(p.full_name)}</td><td><select data-slot="${p.id}"><option ${p.slot==1?'selected':''}>1</option><option ${p.slot==2?'selected':''}>2</option></select></td><td><input type="checkbox" data-act="${p.id}" ${p.active?'checked':''}></td><td><button data-rs="${esc(p.roll_no)}">Reset password</button></td></tr>`).join('')+`</table></div></div>`);
+  $('#add').onclick=async()=>{
+    const students=$('#bulk').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split(',').map(x=>x.trim());return{roll:a[0],name:a[1],slot:+a[2],password:a.slice(3).join(',')}});
+    if(!students.length)return say('Type at least one line',1);
+    if(students.some(s=>!s.roll||!s.name||![1,2].includes(s.slot)||s.password.length<6))return say('Each line needs roll, name, slot 1 or 2, and a password of 6+ characters',1);
+    say('Creating logins…');const {data,error}=await sb.functions.invoke('create-student',{body:{students}});
+    if(error||!data)return say((error&&error.message)||'Failed',1);
+    say(`Created ${data.created}.`+(data.failed&&data.failed.length?' Problems: '+data.failed.map(f=>f.roll+' ('+f.error+')').join('; '):''),!!(data.failed&&data.failed.length));tStudents()};
+  $$('[data-slot]').forEach(s=>s.onchange=async()=>{const {error}=await sb.from('profiles').update({slot:+s.value}).eq('id',s.dataset.slot);say(error?error.message:'Slot updated',!!error)});
+  $$('[data-act]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('profiles').update({active:c.checked}).eq('id',c.dataset.act);say(error?error.message:c.checked?'Student unblocked':'Student blocked',!!error)});
+  $$('[data-rs]').forEach(b=>b.onclick=async()=>{const pw=prompt('New password for '+b.dataset.rs+' (6+ characters)');if(!pw)return;
+    const {data,error}=await sb.functions.invoke('create-student',{body:{reset:{roll:b.dataset.rs,password:pw}}});
+    say(error||!data||data.error?((data&&data.error)||(error&&error.message)||'Failed'):'Password changed',!!(error||!data||data.error))});
+}
+async function tResults(sel){
+  const {data:ts=[]}=await sb.from('tests').select('id,title').order('id',{ascending:false});
+  if(!ts.length)return pane('<p class="box">No tests yet.</p>');
+  const id=sel||ts[0].id;
+  const [r,a]=await Promise.all([sb.from('results').select('score,profiles(roll_no,full_name,slot)').eq('test_id',id).order('score',{ascending:false}),sb.from('attempts').select('id,submitted_at').eq('test_id',id)]);
+  const rs=r.data||[],at=a.data||[];let rank=0,prev=null;
+  const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score}});
+  pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
+  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button>
+  <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div>`);
+  $('#ts').onchange=e=>tResults(+e.target.value);
+  $('#dl').onclick=()=>{const csv='Rank,Roll,Name,Slot,Score\n'+rows.map(x=>[x.rank,x.roll,'"'+x.name.replace(/"/g,'""')+'"',x.slot,x.score].join(',')).join('\n');
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));l.download='results.csv';l.click()};
+}
+boot();
+</script></body></html>
