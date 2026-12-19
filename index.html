@@ -169,7 +169,15 @@ async function tQuestions(sel){
   const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,option_images,answer_keys(correct)').eq('test_id',id).order('position');
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
   <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |). For a question that is only a picture, leave Question empty, and if the options are inside the picture write A, B, C, D as the options. Then add the pictures with the Add image button below each question.</small></p>
-  <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>`+
+  <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>
+  <details class="box" open><summary><b>Add one question</b> (text, picture, or both)</summary>
+  <textarea id="n-body" rows="3" placeholder="Question text (leave empty if the question is only a picture)"></textarea>
+  <label><input type="checkbox" id="n-pic"> Options are pictures (they will be labelled A, B, C, D)</label>
+  ${[0,1,2,3].map(i=>`<input id="n-o${i}" placeholder="Option ${'ABCD'[i]} text">`).join('')}
+  <label>Correct answer <select id="n-c">${[0,1,2,3].map(i=>`<option value="${i}">${'ABCD'[i]}</option>`).join('')}</select></label>
+  <p class="mut" style="margin:6px 0 0">Question pictures (diagram or screenshots, you can choose several)</p><input type="file" id="n-img" accept="image/*" multiple>
+  <p class="mut" style="margin:6px 0 0">Option pictures (only if the options are pictures)</p><div class="row">${[0,1,2,3].map(i=>`<label>${'ABCD'[i]} <input type="file" data-n-oi="${i}" accept="image/*"></label>`).join('')}</div>
+  <button class="p" id="n-add">Add question</button></details>`+
   qs.map(q=>{const k=Array.isArray(q.answer_keys)?q.answer_keys[0]:q.answer_keys;
     const im=q.image_urls||[];return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}</small>${!q.body&&!im.length?' <small style="color:var(--no)">⚠ no text or image yet</small>':''}<p style="margin:4px 0">${esc(q.body)}</p><div class="row">${im.map((u,j)=>`<span><img src="${esc(u)}" alt="" style="height:70px;border:1px solid var(--line);border-radius:6px"><br><button data-rm="${q.id}-${j}">Remove</button></span>`).join('')}</div><small>${(q.options||[]).map(esc).join(' | ')}</small><div class="row"><small>Option pictures:</small>${(q.options||[]).map((_,k)=>{const o=(q.option_images||[])[k];return `<span>${'ABCD'[k]} ${o?`<img src="${esc(o)}" alt="" style="height:50px;vertical-align:middle;border:1px solid var(--line)"><button data-orm="${q.id}-${k}">×</button>`:''}<input type="file" accept="image/*" data-oimg="${q.id}-${k}"></span>`}).join('')}</div><div class="row"><label class="mut">Add image <input type="file" accept="image/*" multiple data-img="${q.id}"></label> <button data-edit="${q.id}">Edit text / options / answer</button> <button data-del="${q.id}">Delete question</button></div><div id="ed-${q.id}"></div></div>`}).join(''));
   $('#ts').onchange=e=>tQuestions(+e.target.value);
@@ -202,6 +210,24 @@ async function tQuestions(sel){
     try{const blob=await shrink(f),path=`${id}/${qid}-opt${k}-${Date.now()}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;oi[k]=sb.storage.from('question-images').getPublicUrl(path).data.publicUrl}catch(e){return say('Upload failed: '+(e.message||e),1)}
     const {error}=await sb.from('questions').update({option_images:oi}).eq('id',qid);say(error?error.message:'Option picture added',!!error);if(!error)tQuestions(id)});
   $$('[data-orm]').forEach(b=>b.onclick=async()=>{const [qid,k]=b.dataset.orm.split('-').map(Number),q=qs.find(x=>x.id===qid),oi=[...(q.option_images||[])];oi[k]=null;await sb.from('questions').update({option_images:oi.some(Boolean)?oi:null}).eq('id',qid);tQuestions(id)});
+  $('#n-add').onclick=async()=>{
+    const pic=$('#n-pic').checked,opts=[0,1,2,3].map(i=>pic?'ABCD'[i]:$('#n-o'+i).value.trim()),n=opts.filter(Boolean).length;
+    if(n<2||opts.slice(0,n).some(x=>!x))return say('Fill the options from A with no gaps (at least 2), or tick "Options are pictures"',1);
+    const L=+$('#n-c').value;if(L>=n)return say('The correct answer points to an empty option',1);
+    const o2=opts.slice(0,n);if(new Set(o2).size!==n)return say('Options must all be different',1);
+    const body=$('#n-body').value.trim()||null,files=[...$('#n-img').files],ofs=[0,1,2,3].map(i=>$('[data-n-oi="'+i+'"]').files[0]);
+    if(!body&&!files.length)return say('Add question text or at least one picture',1);
+    say('Adding…');const pos=qs.reduce((m,q)=>Math.max(m,q.position),0)+1;
+    const {data,error}=await sb.from('questions').insert({test_id:id,position:pos,body,options:o2}).select('id').single();
+    if(error)return say(error.message,1);const qid=data.id;
+    const {error:e2}=await sb.from('answer_keys').insert({question_id:qid,correct:o2[L]});if(e2)return say(e2.message,1);
+    try{const up=async(f,tag)=>{const blob=await shrink(f),path=`${id}/${qid}-${tag}-${Date.now()}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;return sb.storage.from('question-images').getPublicUrl(path).data.publicUrl};
+      const imgs=[];for(const [j,f] of files.entries())imgs.push(await up(f,'q'+j));
+      const oi=[];for(let k=0;k<n;k++)oi.push(ofs[k]?await up(ofs[k],'opt'+k):null);
+      const upd={};if(imgs.length)upd.image_urls=imgs;if(oi.some(Boolean))upd.option_images=oi;
+      if(Object.keys(upd).length){const {error}=await sb.from('questions').update(upd).eq('id',qid);if(error)throw error}
+    }catch(e){say('Question added but a picture failed: '+(e.message||e)+'. Use Add image under the question.',1);return tQuestions(id)}
+    say('Question added');tQuestions(id)};
   $('#up').onclick=async()=>{
     const raw=$('#csv').value;if(!raw.trim())return say('Paste your questions first',1);
     const d=raw.split('\n')[0].includes('\t')?'\t':',';const rows=parseCSV(raw,d);
