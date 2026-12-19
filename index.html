@@ -65,13 +65,28 @@ async function studentHome(){
   $('#list').innerHTML=tests.length?tests.map(x=>{
     const s=x.test_slots[0],at=(a.data||[]).find(y=>y.test_id==x.id),res=(r.data||[]).find(y=>y.test_id==x.id);
     let st;
-    if(at&&at.submitted_at)st=res?`<b>Your score: ${res.score}</b>`:'Submitted. Results will be released later.';
+    if(at&&at.submitted_at)st=res?`<b>Your score: ${res.score}</b><br><button data-rev="${x.id}">Review answers</button>`:'Submitted. Results will be released later.';
     else if(at)st=`<button class="p" data-go="${x.id}">Resume test</button>`;
     else if(now<new Date(s.starts_at))st='Opens '+fmt(s.starts_at);
     else if(now>new Date(s.ends_at))st='Closed';
     else st=`<button class="p" data-go="${x.id}">Start test</button>`;
     return `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px"><div><b>${esc(x.title)}</b><br><small>${x.exam} · ${x.minutes} min · Correct +${x.marks_right}, wrong ${x.marks_wrong}<br>${fmt(s.starts_at)} to ${fmt(s.ends_at)}</small></div><div>${st}</div></div>`}).join(''):'No tests are assigned to you yet.';
   $$('[data-go]').forEach(b=>b.onclick=()=>startExam(tests.find(x=>x.id==b.dataset.go)));
+  $$('[data-rev]').forEach(b=>b.onclick=()=>reviewView(tests.find(x=>x.id==b.dataset.rev),(a.data||[]).find(y=>y.test_id==b.dataset.rev)));
+}
+async function reviewView(t,at){
+  view(`<header><b>${esc(t.title)} · Review</b><span><button id="bk">Back</button></span></header><p id="note"></p><div id="rv" class="box">Loading…</div>`);
+  $('#bk').onclick=studentHome;
+  const [q,r]=await Promise.all([sb.from('questions').select('id,position,body,options,image_urls,option_images,answer_keys(correct),explanations(body)').eq('test_id',t.id).order('position'),sb.from('responses').select('question_id,chosen').eq('attempt_id',at.id)]);
+  if(q.error)return say(q.error.message,1);
+  const ch={};(r.data||[]).forEach(x=>ch[x.question_id]=x.chosen);
+  const one=v=>Array.isArray(v)?v[0]:v;
+  $('#rv').innerHTML=(q.data||[]).map(x=>{const k=one(x.answer_keys),e=one(x.explanations),c=k&&k.correct,m=ch[x.id],o=x.options||[];
+    const verdict=!m?'<b style="color:var(--mut)">Not answered</b>':m===c?'<b style="color:var(--ok)">Correct</b>':'<b style="color:var(--no)">Wrong</b>';
+    return `<div style="border-bottom:1px solid var(--line);padding:10px 0"><small>Q${x.position}</small> ${verdict}<div id="imgs">${(x.image_urls||[]).map(u=>`<img src="${esc(u)}" alt="Question image">`).join('')}</div><p style="white-space:pre-wrap;margin:4px 0">${esc(x.body)}</p>`+
+    o.map((t2,i)=>{const good=t2===c,mine=t2===m;const oi=(x.option_images||[])[i];
+      return `<div style="padding:6px 10px;margin:4px 0;border-radius:8px;border:2px solid ${good?'var(--ok)':mine?'var(--no)':'var(--line)'}">${esc(t2===('ABCD'[i])?t2:'ABCD'[i]+'. '+t2)}${good?' ✔':''}${mine&&!good?' (your answer)':''}${mine&&good?' (your answer)':''}${oi?`<img src="${esc(oi)}" alt="" style="display:block;max-width:100%;margin-top:6px">`:''}</div>`}).join('')+
+    (e&&e.body?`<p style="background:var(--bg);border-radius:8px;padding:10px;white-space:pre-wrap"><b>Explanation:</b> ${esc(e.body)}</p>`:'')+`</div>`}).join('')||'No questions.';
 }
 async function startExam(t){
   say('Starting…');
@@ -166,20 +181,21 @@ async function tQuestions(sel){
   const {data:ts=[]}=await sb.from('tests').select('id,title').order('id',{ascending:false});
   if(!ts.length)return pane('<p class="box">Create a test first.</p>');
   const id=sel||ts[0].id;
-  const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,option_images,answer_keys(correct)').eq('test_id',id).order('position');
+  const {data:qs=[]}=await sb.from('questions').select('id,position,body,options,image_urls,option_images,answer_keys(correct),explanations(body)').eq('test_id',id).order('position');
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
-  <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |). For a question that is only a picture, leave Question empty, and if the options are inside the picture write A, B, C, D as the options. Then add the pictures with the Add image button below each question.</small></p>
+  <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |), Explanation (optional). For a question that is only a picture, leave Question empty, and if the options are inside the picture write A, B, C, D as the options. Then add the pictures with the Add image button below each question.</small></p>
   <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>
   <details class="box" open><summary><b>Add one question</b> (text, picture, or both)</summary>
   <textarea id="n-body" rows="3" placeholder="Question text (leave empty if the question is only a picture)"></textarea>
   <label><input type="checkbox" id="n-pic"> Options are pictures (they will be labelled A, B, C, D)</label>
   ${[0,1,2,3].map(i=>`<input id="n-o${i}" placeholder="Option ${'ABCD'[i]} text">`).join('')}
   <label>Correct answer <select id="n-c">${[0,1,2,3].map(i=>`<option value="${i}">${'ABCD'[i]}</option>`).join('')}</select></label>
+  <textarea id="n-exp" rows="3" placeholder="Explanation shown to students after you release results (optional)"></textarea>
   <p class="mut" style="margin:6px 0 0">Question pictures (diagram or screenshots, you can choose several)</p><input type="file" id="n-img" accept="image/*" multiple>
   <p class="mut" style="margin:6px 0 0">Option pictures (only if the options are pictures)</p><div class="row">${[0,1,2,3].map(i=>`<label>${'ABCD'[i]} <input type="file" data-n-oi="${i}" accept="image/*"></label>`).join('')}</div>
   <button class="p" id="n-add">Add question</button></details>`+
   qs.map(q=>{const k=Array.isArray(q.answer_keys)?q.answer_keys[0]:q.answer_keys;
-    const im=q.image_urls||[];return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}</small>${!q.body&&!im.length?' <small style="color:var(--no)">⚠ no text or image yet</small>':''}<p style="margin:4px 0">${esc(q.body)}</p><div class="row">${im.map((u,j)=>`<span><img src="${esc(u)}" alt="" style="height:70px;border:1px solid var(--line);border-radius:6px"><br><button data-rm="${q.id}-${j}">Remove</button></span>`).join('')}</div><small>${(q.options||[]).map(esc).join(' | ')}</small><div class="row"><small>Option pictures:</small>${(q.options||[]).map((_,k)=>{const o=(q.option_images||[])[k];return `<span>${'ABCD'[k]} ${o?`<img src="${esc(o)}" alt="" style="height:50px;vertical-align:middle;border:1px solid var(--line)"><button data-orm="${q.id}-${k}">×</button>`:''}<input type="file" accept="image/*" data-oimg="${q.id}-${k}"></span>`}).join('')}</div><div class="row"><label class="mut">Add image <input type="file" accept="image/*" multiple data-img="${q.id}"></label> <button data-edit="${q.id}">Edit text / options / answer</button> <button data-del="${q.id}">Delete question</button></div><div id="ed-${q.id}"></div></div>`}).join(''));
+    const im=q.image_urls||[];return `<div class="box"><small>Q${q.position} · answer: ${esc(k&&k.correct)}</small>${!q.body&&!im.length?' <small style="color:var(--no)">⚠ no text or image yet</small>':''}<p style="margin:4px 0">${esc(q.body)}</p><div class="row">${im.map((u,j)=>`<span><img src="${esc(u)}" alt="" style="height:70px;border:1px solid var(--line);border-radius:6px"><br><button data-rm="${q.id}-${j}">Remove</button></span>`).join('')}</div><small>${(q.options||[]).map(esc).join(' | ')}</small>${(()=>{const e=Array.isArray(q.explanations)?q.explanations[0]:q.explanations;return e&&e.body?`<br><small>💡 ${esc(e.body)}</small>`:'<br><small style="color:var(--mut)">No explanation yet</small>'})()}<div class="row"><small>Option pictures:</small>${(q.options||[]).map((_,k)=>{const o=(q.option_images||[])[k];return `<span>${'ABCD'[k]} ${o?`<img src="${esc(o)}" alt="" style="height:50px;vertical-align:middle;border:1px solid var(--line)"><button data-orm="${q.id}-${k}">×</button>`:''}<input type="file" accept="image/*" data-oimg="${q.id}-${k}"></span>`}).join('')}</div><div class="row"><label class="mut">Add image <input type="file" accept="image/*" multiple data-img="${q.id}"></label> <button data-edit="${q.id}">Edit text / options / answer</button> <button data-del="${q.id}">Delete question</button></div><div id="ed-${q.id}"></div></div>`}).join(''));
   $('#ts').onchange=e=>tQuestions(+e.target.value);
   $('#fl').onchange=async e=>{const f=e.target.files[0];if(f)$('#csv').value=await f.text()};
   $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this question?'))return;const {error}=await sb.from('questions').delete().eq('id',+b.dataset.del);if(error)return say('Cannot delete: students have already answered this question.',1);tQuestions(id)});
@@ -188,6 +204,7 @@ async function tQuestions(sel){
     box.innerHTML=`<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><label>Question number <input type="number" id="e-pos-${q.id}" value="${q.position}" style="width:80px"></label>
     <textarea id="e-body-${q.id}" rows="3" placeholder="Question text (can be empty if the question is a picture)">${esc(q.body)}</textarea>
     ${[0,1,2,3].map(i=>`<input id="e-o${i}-${q.id}" placeholder="Option ${'ABCD'[i]}" value="${esc(o[i]||'')}">`).join('')}
+    <textarea id="e-exp-${q.id}" rows="3" placeholder="Explanation shown to students after results are released (optional)">${esc(((Array.isArray(q.explanations)?q.explanations[0]:q.explanations)||{}).body||'')}</textarea>
     <label>Correct answer <select id="e-c-${q.id}">${[0,1,2,3].map(i=>`<option value="${i}" ${i==ci?'selected':''}>${'ABCD'[i]}</option>`).join('')}</select></label>
     <div class="row"><button class="p" data-es>Save changes</button><button data-ec>Cancel</button></div></div>`;
     box.querySelector('[data-ec]').onclick=()=>{box.innerHTML=''};
@@ -200,6 +217,7 @@ async function tQuestions(sel){
       for(let i=0;i<n;i++)if(o[i]&&o[i]!==o2[i])await sb.from('responses').update({chosen:o2[i]}).eq('question_id',q.id).eq('chosen',o[i]);
       let r=await sb.from('questions').update({body,options:o2,position:pos}).eq('id',q.id);if(r.error)return say(r.error.message,1);
       r=await sb.from('answer_keys').upsert({question_id:q.id,correct:o2[L]});if(r.error)return say(r.error.message,1);
+      const xt=$('#e-exp-'+q.id).value.trim();r=xt?await sb.from('explanations').upsert({question_id:q.id,body:xt}):await sb.from('explanations').delete().eq('question_id',q.id);if(r.error)return say(r.error.message,1);
       say('Saved. If students already submitted this test, open the Results tab and tap Re-score.');tQuestions(id)}});
   $$('[data-img]').forEach(inp=>inp.onchange=async()=>{const qid=+inp.dataset.img,q=qs.find(x=>x.id===qid),urls=[...(q.image_urls||[])];say('Uploading…');
     for(const f of inp.files){try{const blob=await shrink(f),path=`${id}/${qid}-${Date.now()}-${urls.length}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;urls.push(sb.storage.from('question-images').getPublicUrl(path).data.publicUrl)}catch(e){return say('Upload failed: '+(e.message||e),1)}}
@@ -221,6 +239,7 @@ async function tQuestions(sel){
     const {data,error}=await sb.from('questions').insert({test_id:id,position:pos,body,options:o2}).select('id').single();
     if(error)return say(error.message,1);const qid=data.id;
     const {error:e2}=await sb.from('answer_keys').insert({question_id:qid,correct:o2[L]});if(e2)return say(e2.message,1);
+    const ex0=$('#n-exp').value.trim();if(ex0){const {error:e3}=await sb.from('explanations').insert({question_id:qid,body:ex0});if(e3)return say('Question added but explanation failed: '+e3.message,1)}
     try{const up=async(f,tag)=>{const blob=await shrink(f),path=`${id}/${qid}-${tag}-${Date.now()}.jpg`;const {error}=await sb.storage.from('question-images').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;return sb.storage.from('question-images').getPublicUrl(path).data.publicUrl};
       const imgs=[];for(const [j,f] of files.entries())imgs.push(await up(f,'q'+j));
       const oi=[];for(let k=0;k<n;k++)oi.push(ofs[k]?await up(ofs[k],'opt'+k):null);
@@ -233,9 +252,9 @@ async function tQuestions(sel){
     const d=raw.split('\n')[0].includes('\t')?'\t':',';const rows=parseCSV(raw,d);
     if(/^question/i.test((rows[0]||[''])[0]))rows.shift();
     let pos=qs.reduce((m,q)=>Math.max(m,q.position),0);const items=[],bad=[];
-    rows.forEach((r,i)=>{const opts=r.slice(1,5).map(x=>(x||'').trim()),L='ABCD'.indexOf((r[5]||'').trim().toUpperCase()),imgs=(r[6]||'').split('|').map(s=>s.trim()).filter(Boolean),body=(r[0]||'').trim(),o=opts.filter(Boolean);
+    rows.forEach((r,i)=>{const opts=r.slice(1,5).map(x=>(x||'').trim()),L='ABCD'.indexOf((r[5]||'').trim().toUpperCase()),imgs=(r[6]||'').split('|').map(s=>s.trim()).filter(Boolean),exp=(r[7]||'').trim(),body=(r[0]||'').trim(),o=opts.filter(Boolean);
       if(o.length<2||L<0||!opts[L]||new Set(o).size!==o.length)return bad.push(i+1);
-      items.push({q:{test_id:id,position:++pos,body:body||null,image_urls:imgs.length?imgs:null,options:o},correct:opts[L]})});
+      items.push({q:{test_id:id,position:++pos,body:body||null,image_urls:imgs.length?imgs:null,options:o},correct:opts[L],exp})});
     if(bad.length)return say('Nothing added. Please check row(s): '+bad.join(', ')+' (need 2+ different options and a correct letter).',1);
     if(!items.length)return say('No questions found',1);
     const {data,error}=await sb.from('questions').insert(items.map(x=>x.q)).select('id,position');
@@ -243,6 +262,8 @@ async function tQuestions(sel){
     const byPos=Object.fromEntries(data.map(x=>[x.position,x.id]));
     const {error:e2}=await sb.from('answer_keys').insert(items.map(x=>({question_id:byPos[x.q.position],correct:x.correct})));
     if(e2)return say('Questions added but answers failed: '+e2.message,1);
+    const ex2=items.filter(x=>x.exp).map(x=>({question_id:byPos[x.q.position],body:x.exp}));
+    if(ex2.length){const {error:e3}=await sb.from('explanations').insert(ex2);if(e3)return say('Questions added but explanations failed: '+e3.message,1)}
     say(`Added ${items.length} questions`);tQuestions(id)};
 }
 async function tStudents(){
