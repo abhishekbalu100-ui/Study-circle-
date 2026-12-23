@@ -24,7 +24,7 @@ main{display:flex;flex-wrap:wrap;align-items:flex-start;max-width:1000px;margin:
 .thumb{width:40px;height:40px;border-radius:50%;object-fit:cover;vertical-align:middle}
 #pv{max-width:820px;margin:0 auto;padding:16px;background:#fff;color:#000}#pv img{max-width:100%;max-height:320px;display:block;margin:6px 0}
 .pq{break-inside:avoid;margin:14px 0;padding-bottom:8px;border-bottom:1px solid #ccc}.po{margin:3px 0 3px 18px}.po.ok{font-weight:700}.pe{margin:6px 0 0 18px;font-size:14px;background:#f3f3f3;padding:6px 8px;border-radius:6px}
-@media print{body.pvmode #app,.noprint{display:none!important}body{background:#fff}#pv{padding:0;max-width:none}header{position:static}}
+@media print{.pgb{break-after:page;page-break-after:always}body.pvmode #app,.noprint{display:none!important}body{background:#fff}#pv{padding:0;max-width:none}header{position:static}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .warnbar{background:#fff4e5;border:1px solid #f0b86e;color:#7a4b00;padding:8px 12px;border-radius:8px;margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .nosel{-webkit-user-select:none;user-select:none}.nosel input{-webkit-user-select:text;user-select:text}
@@ -39,7 +39,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const view=h=>{$('#app').innerHTML=h};const pane=h=>{$('#pane').innerHTML=h};
 const say=(t,bad)=>{const n=$('#note');if(n){n.textContent=t;n.style.color=bad?'var(--no)':'var(--ok)'}};
 const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
-let SKEW=0;const nowMs=()=>Date.now()+SKEW;
+let REP=null;let SKEW=0;const nowMs=()=>Date.now()+SKEW;
 async function syncClock(){try{const t0=Date.now();const {data,error}=await sb.rpc('server_now');const t1=Date.now();if(!error&&data){const sv=new Date(data).getTime();if(!isNaN(sv))SKEW=sv-(t0+t1)/2}}catch(e){}}
 const loc=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
 const DOMAIN='@students.studycircle.in';
@@ -68,6 +68,13 @@ document.addEventListener('fullscreenchange',()=>{if(!ex||ex.done||!ex.fs)return
 ['contextmenu','copy','cut','paste'].forEach(k=>document.addEventListener(k,e=>{if(ex&&!ex.done)e.preventDefault()}));
 async function fetchAll(mk){const out=[];for(let f=0;;f+=1000){const {data,error}=await mk().range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
 const dlCSV=(name,rows)=>{const csv=rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));l.download=name;l.click()};
+function printDoc(inner){
+  const d=document.createElement('div');d.id='pv';
+  d.innerHTML=`<div class="noprint" style="padding:8px 0"><button class="p" id="pv-p">Print / Save as PDF</button> <button id="pv-x">Close</button><br><small>In the print window, choose "Save as PDF" as the printer, then tap Save.</small></div>`+inner;
+  document.body.appendChild(d);document.body.classList.add('pvmode');$('#app').style.display='none';window.scrollTo(0,0);
+  const close=()=>{d.remove();document.body.classList.remove('pvmode');$('#app').style.display=''};
+  $('#pv-x').onclick=close;$('#pv-p').onclick=()=>window.print();
+}
 async function printPaper(t,qs,ans){
   const d=document.createElement('div');d.id='pv';
   const keyLetter=q=>{const k=one(q.answer_keys),o=q.options||[],i=o.indexOf(k&&k.correct);return isNum(q)?(k&&k.correct):i<0?'?':'ABCD'[i]};
@@ -440,11 +447,32 @@ async function tResults(sel){
   const rs=r.data||[],at=a.data||[];let rank=0,prev=null;
   const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score}});
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
-  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button>
+  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
   <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
   $('#ts').onchange=e=>tResults(+e.target.value);
   $('#rs').onclick=async()=>{const {data,error}=await sb.rpc('rescore_test',{p_test_id:id});if(error)return say(error.message,1);say('Re-scored '+data+' students');tResults(id)};
   $('#dl').onclick=()=>dlCSV('results.csv',[['Rank','Roll','Name','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.slot,x.score])]);
+  const dD=iso=>new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
+  const pdfBase=async()=>{
+    if(!REP||REP.id!=id)await $('#sr').onclick();
+    if(!REP||REP.id!=id)return null;
+    const sl=await sb.from('test_slots').select('slot,starts_at').eq('test_id',id);
+    const dates=[...new Set((sl.data||[]).map(x=>dD(x.starts_at)))].join(' / ');
+    const ppl=REP.people;let rk=0,pv=null;ppl.forEach((z,i)=>{if(z.marks!==pv){rk=i+1;pv=z.marks}z.rank=rk});
+    const n=ppl.length,avg=n?Math.round(ppl.reduce((a,z)=>a+z.marks,0)/n*100)/100:0;
+    return {...REP,n,avg,top:n?ppl[0].marks:0,maxm:REP.qs.length*(T.marks_right||0),dates};
+  };
+  const cls=p=>[p.class_name,p.section].filter(Boolean).join(' ');
+  const TH='border:1px solid #888;padding:4px 6px;background:#eee;text-align:left',TD='border:1px solid #888;padding:4px 6px';
+  $('#rp').onclick=async()=>{const R=await pdfBase();if(!R)return;
+    printDoc(`<div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Rank list &middot; Date: ${esc(R.dates)} &middot; Subjects: ${esc(R.subs.join(', '))}</div><div>Students: ${R.n} &middot; Maximum marks: ${R.maxm} &middot; Class average: ${R.avg} &middot; Top score: ${R.top}</div></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead style="display:table-header-group"><tr>${['Rank','Roll','Name','Class','Slot',...R.subs.map(x=>x+' marks'),'Total'].map(h=>`<th style="${TH}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.people.map(z=>`<tr style="break-inside:avoid"><td style="${TD}">${z.rank}</td><td style="${TD}">${esc(z.p.roll_no)}</td><td style="${TD}">${esc(z.p.full_name||'')}</td><td style="${TD}">${esc(cls(z.p))}</td><td style="${TD}">${esc(z.p.slot||'')}</td>${R.subs.map(x=>`<td style="${TD}">${R.mk(z.per[x])}</td>`).join('')}<td style="${TD}"><b>${z.marks}</b></td></tr>`).join('')}</tbody></table>`)};
+  $('#sp').onclick=async()=>{const R=await pdfBase();if(!R)return;
+    const pages=R.people.map((z,i)=>`<div class="${i<R.n-1?'pgb':''}" style="padding:6px 4px"><div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Result sheet &middot; Date: ${esc(R.dates)}</div></div>
+      <table style="width:100%;font-size:14px;margin:14px 0"><tr><td><b>Name:</b> ${esc(z.p.full_name||'')}</td><td><b>Roll no:</b> ${esc(z.p.roll_no)}</td></tr><tr><td><b>Class:</b> ${esc(cls(z.p)||'-')}</td><td><b>Slot:</b> ${esc(z.p.slot||'-')}</td></tr></table>
+      <table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${['Subject','Correct','Incorrect','Not attempted','Marks'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>${R.subs.map(x=>{const c=z.per[x],mx=R.qs.filter(q=>(q.subject||'General')===x).length*(T.marks_right||0);return `<tr><td style="${TD}">${esc(x)}</td><td style="${TD}">${c.C}</td><td style="${TD}">${c.W}</td><td style="${TD}">${c.U}</td><td style="${TD}">${R.mk(c)} / ${mx}</td></tr>`}).join('')}<tr><td style="${TD}"><b>Total</b></td><td style="${TD}"><b>${z.tot.C}</b></td><td style="${TD}"><b>${z.tot.W}</b></td><td style="${TD}"><b>${z.tot.U}</b></td><td style="${TD}"><b>${z.marks} / ${R.maxm}</b></td></tr></table>
+      <p style="font-size:16px;margin-top:16px"><b>Rank: ${z.rank} of ${R.n}</b> &nbsp;&middot;&nbsp; Class average: ${R.avg} &nbsp;&middot;&nbsp; Top score: ${R.top}${R.maxm>0?' &nbsp;&middot;&nbsp; Percentage: '+Math.round(z.marks/R.maxm*1000)/10+'%':''}</p></div>`).join('');
+    printDoc(pages)};
   $('#al').onclick=async()=>{say('Loading activity log…');
     try{
       const ats=await fetchAll(()=>sb.from('attempts').select('id,student_id,submitted_at').eq('test_id',id).order('id'));
@@ -483,7 +511,7 @@ async function tResults(sel){
       const qh=['Q','Subject','Correct option or value','% correct','% wrong','% not attempted','Most chosen wrong answer'];
       const tbl=(h,b)=>`<div class="sc"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${b.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
       $('#rep').innerHTML=`<div class="box"><h3 style="margin-top:0">Student report (${people.length} submitted)</h3><button id="d1">Download CSV</button>${tbl(head,body)}</div><div class="box"><h3 style="margin-top:0">Question analysis</h3><small>Hard questions have a low % correct. Check questions where one wrong option is chosen very often.</small><br><button id="d2">Download CSV</button>${tbl(qh,qrows)}</div>`;
-      $('#d1').onclick=()=>dlCSV('student-report.csv',[head,...body]);$('#d2').onclick=()=>dlCSV('question-analysis.csv',[qh,...qrows]);say('Report ready');
+      $('#d1').onclick=()=>dlCSV('student-report.csv',[head,...body]);$('#d2').onclick=()=>dlCSV('question-analysis.csv',[qh,...qrows]);REP={id,T,people,subs,qs,mk};say('Report ready');
     }catch(e){say('Report failed: '+(e.message||e),1)}};
 }
 boot();
