@@ -38,7 +38,9 @@ const $=(s,r=document)=>r.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const view=h=>{$('#app').innerHTML=h};const pane=h=>{$('#pane').innerHTML=h};
 const say=(t,bad)=>{const n=$('#note');if(n){n.textContent=t;n.style.color=bad?'var(--no)':'var(--ok)'}};
-const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+let SKEW=0;const nowMs=()=>Date.now()+SKEW;
+async function syncClock(){try{const t0=Date.now();const {data,error}=await sb.rpc('server_now');const t1=Date.now();if(!error&&data){const sv=new Date(data).getTime();if(!isNaN(sv))SKEW=sv-(t0+t1)/2}}catch(e){}}
 const loc=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
 const DOMAIN='@students.studycircle.in';
 const toEmail=v=>v.includes('@')?v.trim():v.trim().toLowerCase().replace(/\s+/g,'')+DOMAIN;
@@ -87,7 +89,7 @@ async function boot(){
   if(!session)return loginView();
   const {data:me}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(!me||!me.active){await sb.auth.signOut();return loginView('Your account is not active. Please contact your institute.')}
-  ME=me;if(me.role==='admin')return adminView();await claimSess();startBeat();studentHome();
+  ME=me;if(me.role==='admin')return adminView();await claimSess();startBeat();await syncClock();studentHome();
 }
 async function logout(){clearInterval(tick);clearInterval(beat);TOK=null;try{sessionStorage.removeItem('sc_tok')}catch(e){}await sb.auth.signOut();ME=null;loginView()}
 function loginView(m){
@@ -109,13 +111,13 @@ async function studentHome(){
   $('#lo').onclick=logout;
   const [t,a,r]=await Promise.all([sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false}),sb.from('attempts').select('*'),sb.from('results').select('*')]);
   if(t.error)return say(t.error.message,1);
-  const now=Date.now(),tests=t.data||[];
+  const now=nowMs(),tests=t.data||[];
   const relT=tests.filter(x=>(r.data||[]).some(y=>y.test_id==x.id)),stR=await Promise.all(relT.map(x=>sb.rpc('my_standing',{p_test:x.id}))),stand={};
   relT.forEach((x,i)=>{const d=stR[i]&&stR[i].data;if(d&&d[0])stand[x.id]=d[0]});
   $('#list').innerHTML=tests.length?tests.map(x=>{
     const s=x.test_slots[0];if(!s)return '';const at=(a.data||[]).find(y=>y.test_id==x.id),res=(r.data||[]).find(y=>y.test_id==x.id);
     let st;
-    if(at&&at.submitted_at)st=res?`<b>Your score: ${res.score}</b>${stand[x.id]?`<br><small>Rank ${stand[x.id].my_rank} of ${stand[x.id].total} &middot; Class average ${stand[x.id].avg_score} &middot; Top score ${stand[x.id].top_score}</small>`:''}<br><button data-rev="${x.id}">Review answers</button>`:(x.release_at&&new Date(x.release_at)>new Date()?'Submitted. Results will be shown on '+fmt(x.release_at):'Submitted. Results will be released later.');
+    if(at&&at.submitted_at)st=res?`<b>Your score: ${res.score}</b>${stand[x.id]?`<br><small>Rank ${stand[x.id].my_rank} of ${stand[x.id].total} &middot; Class average ${stand[x.id].avg_score} &middot; Top score ${stand[x.id].top_score}</small>`:''}<br><button data-rev="${x.id}">Review answers</button>`:(x.release_at&&new Date(x.release_at)>new Date(nowMs())?'Submitted. Results will be shown on '+fmt(x.release_at):'Submitted. Results will be released later.');
     else if(at)st=`<button class="p" data-go="${x.id}">Resume test</button>`;
     else if(now<new Date(s.starts_at))st='Opens '+fmt(s.starts_at);
     else if(now>new Date(s.ends_at))st='Closed';
@@ -169,7 +171,7 @@ async function startExam(t){
   if(t.shuffle_questions){const pm=shuf(list.length,att.id*7919+13);list=pm.map(k=>list[k])}
   list.forEach(q=>{const n=(q.options||[]).length;q.ord=(t.shuffle_options&&!isNum(q)&&n>1&&!fixedOpts(q))?shuf(n,att.id*100003+q.id):[...Array(n).keys()]});
   ex={t,att,qs:list,ans,cur:0,seen:new Set([0]),pend:new Set(),busy:false,done:false,end:new Date(att.started_at).getTime()+t.minutes*60000,sure:false,tabs:0,fs:false};
-  if((rs.data||[]).length||Date.now()-new Date(att.started_at).getTime()>90000)sb.rpc('log_event',{p_attempt:att.id,p_kind:'resumed'}).then(()=>{},()=>{});
+  if((rs.data||[]).length||nowMs()-new Date(att.started_at).getTime()>90000)sb.rpc('log_event',{p_attempt:att.id,p_kind:'resumed'}).then(()=>{},()=>{});
   view(`<header><span>${esc(ME.full_name||ME.roll_no)} · ${esc(t.title)}</span><span id="time"></span></header><div id="warn"></div>
   <main class="nosel"><section id="qbox" class="box"><small id="num"></small><div id="imgs"></div><p id="q" style="white-space:pre-wrap"></p><div id="opts"></div>
   <div class="row"><button id="prev">Previous</button><button id="clear">Clear</button><button id="mark">Mark for review</button><button class="p" id="next">Save &amp; next</button></div><p><small id="sv"></small></p></section>
@@ -208,7 +210,7 @@ async function flush(){
   e.busy=false;const s=$('#sv');if(s&&ex===e){s.textContent=e.pend.size?'Not saved yet. Check your internet; we keep trying.':'All answers saved';s.style.color=e.pend.size?'var(--no)':'var(--ok)'}
 }
 function clock(){
-  if(!ex)return;const s=Math.max(0,Math.ceil((ex.end-Date.now())/1000));
+  if(!ex)return;const s=Math.max(0,Math.ceil((ex.end-nowMs())/1000));
   const t=$('#time');if(t)t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
   if(!s)finish();else if(ex.pend.size&&!ex.busy&&s%8===0)flush();
 }
