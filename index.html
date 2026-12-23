@@ -39,7 +39,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const view=h=>{$('#app').innerHTML=h};const pane=h=>{$('#pane').innerHTML=h};
 const say=(t,bad)=>{const n=$('#note');if(n){n.textContent=t;n.style.color=bad?'var(--no)':'var(--ok)'}};
 const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
-let REP=null;let SKEW=0;const nowMs=()=>Date.now()+SKEW;
+let REP=null;let RF={batch:'',school:'',cls:'',sec:''};let SKEW=0;const nowMs=()=>Date.now()+SKEW;
 async function syncClock(){try{const t0=Date.now();const {data,error}=await sb.rpc('server_now');const t1=Date.now();if(!error&&data){const sv=new Date(data).getTime();if(!isNaN(sv))SKEW=sv-(t0+t1)/2}}catch(e){}}
 const loc=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
 const DOMAIN='@students.studycircle.in';
@@ -118,7 +118,7 @@ async function studentHome(){
   $('#lo').onclick=logout;
   const [t,a,r]=await Promise.all([sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false}),sb.from('attempts').select('*'),sb.from('results').select('*')]);
   if(t.error)return say(t.error.message,1);
-  const now=nowMs(),tests=t.data||[];
+  const now=nowMs(),tests=(t.data||[]).filter(x=>!ME.batch||x.exam===ME.batch||x.open_to_all);
   const relT=tests.filter(x=>(r.data||[]).some(y=>y.test_id==x.id)),stR=await Promise.all(relT.map(x=>sb.rpc('my_standing',{p_test:x.id}))),stand={};
   relT.forEach((x,i)=>{const d=stR[i]&&stR[i].data;if(d&&d[0])stand[x.id]=d[0]});
   $('#list').innerHTML=tests.length?tests.map(x=>{
@@ -251,6 +251,7 @@ async function tTests(){
     return `<div class="box"><div class="row" style="justify-content:space-between;margin:0"><span><b>${esc(t.title)}</b> <small>${t.exam} &middot; ${t.minutes} min &middot; +${t.marks_right}/${t.marks_wrong}</small></span><button data-dt="${t.id}" style="color:var(--no)">Delete test</button></div>
     <details><summary>Edit name, time and marks</summary><div class="row"><input data-et="${t.id}" value="${esc(t.title)}" style="min-width:220px;width:auto"><label>Minutes <input type="number" data-em="${t.id}" value="${t.minutes}" style="width:90px"></label><label>Right <input type="number" step="0.25" data-er="${t.id}" value="${t.marks_right}" style="width:80px"></label><label>Wrong <input type="number" step="0.25" data-ew="${t.id}" value="${t.marks_wrong}" style="width:80px"></label><label>Numeric wrong <input type="number" step="0.25" data-en="${t.id}" value="${t.numeric_wrong||0}" style="width:80px"></label><button data-ed="${t.id}">Save details</button></div><small>If students already submitted, open Results and tap Re-score after changing marks.</small></details>
     ${[1,2].map(n=>`<div class="row"><b>Slot ${n}</b><small>start</small><input type="datetime-local" data-s="${t.id}-${n}-a" value="${sl(n).starts_at?loc(sl(n).starts_at):''}"><small>end</small><input type="datetime-local" data-s="${t.id}-${n}-b" value="${sl(n).ends_at?loc(sl(n).ends_at):''}"><button data-save="${t.id}-${n}">Save</button>${sl(n).starts_at?`<button data-dslot="${t.id}-${n}" style="color:var(--no)">Delete slot</button>`:''}</div>`).join('')}
+    <div class="row"><label><input type="checkbox" data-ota="${t.id}" ${t.open_to_all?'checked':''}> Show to students of all batches (otherwise only ${esc(t.exam)} batch students see it)</label></div>
     <div class="row"><label><input type="checkbox" data-vis="${t.id}" ${t.results_visible?'checked':''}> Show results to students now</label></div>
     <div class="row"><small>Or release results automatically at</small><input type="datetime-local" data-rel="${t.id}" value="${t.release_at?loc(t.release_at):''}"><button data-relsave="${t.id}">Save</button><button data-relclr="${t.id}">Clear</button></div>
     <div class="row"><label><input type="checkbox" data-shq="${t.id}" ${t.shuffle_questions?'checked':''}> Shuffle question order for each student</label><label><input type="checkbox" data-sho="${t.id}" ${t.shuffle_options?'checked':''}> Shuffle options (A to D) for each student</label></div></div>`}).join(''));
@@ -277,6 +278,7 @@ async function tTests(){
   $$('[data-relsave]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.relsave,v=$(`[data-rel="${id}"]`).value;if(!v)return say('Pick a date and time first',1);
     const {error}=await sb.from('tests').update({release_at:new Date(v).toISOString()}).eq('id',id);say(error?error.message:'Results will be released automatically at that time',!!error)});
   $$('[data-relclr]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.relclr;const {error}=await sb.from('tests').update({release_at:null}).eq('id',id);say(error?error.message:'Automatic release removed',!!error);if(!error)tTests()});
+  $$('[data-ota]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({open_to_all:c.checked}).eq('id',+c.dataset.ota);say(error?error.message:'Saved',!!error)});
   $$('[data-shq]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({shuffle_questions:c.checked}).eq('id',+c.dataset.shq);say(error?error.message:'Saved. Applies to students who start from now on',!!error)});
   $$('[data-sho]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({shuffle_options:c.checked}).eq('id',+c.dataset.sho);say(error?error.message:'Saved. Applies to students who start from now on',!!error)});
 }
@@ -408,21 +410,42 @@ async function tStudents(){
   const {data:ps=[],error}=await sb.from('profiles').select('*').eq('role','student').order('roll_no');
   if(error)return say(error.message,1);
   const urls={};try{const paths=ps.map(p=>p.photo_path).filter(Boolean);if(paths.length){const {data}=await sb.storage.from('student-photos').createSignedUrls(paths,3600);(data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}}catch(e){}
-  pane(`<div class="box"><h3 style="margin-top:0">Add students</h3><small>One student per line. Short form: roll number, name, slot (1 or 2), password. Full form: roll number, name, slot, class, section, password.</small>
-  <textarea id="bulk" rows="5" placeholder="NEET001, Anita Rao, 1, XII, A, Pass@1234"></textarea><button class="p" id="add">Create logins</button></div>
-  <div class="box"><small>${ps.length} students. Students cannot change any of these details.</small><div class="sc"><table><tr><th>Photo</th><th>Roll</th><th>Name</th><th>Class</th><th>Section</th><th>Slot</th><th>Active</th><th></th></tr>`+
-  ps.map(p=>`<tr><td>${urls[p.photo_path]?`<img class="thumb" src="${esc(urls[p.photo_path])}" alt="">`:'<span class="av thumb" style="display:inline-flex">'+esc((p.full_name||p.roll_no||'?').trim()[0].toUpperCase())+'</span>'}<br><label class="mut"><small>Change</small><input type="file" accept="image/*" data-ph="${p.id}" style="max-width:110px"></label></td><td>${esc(p.roll_no)}</td><td><input data-nm="${p.id}" value="${esc(p.full_name)}" style="min-width:140px"></td><td><input data-cl="${p.id}" value="${esc(p.class_name)}" style="width:70px"></td><td><input data-sc="${p.id}" value="${esc(p.section)}" style="width:60px"></td><td><select data-slot="${p.id}"><option ${p.slot==1?'selected':''}>1</option><option ${p.slot==2?'selected':''}>2</option></select></td><td><input type="checkbox" data-act="${p.id}" ${p.active?'checked':''}></td><td><button data-rs="${esc(p.roll_no)}">Reset password</button> <button data-dst="${p.id}" style="color:var(--no)">Delete</button></td></tr>`).join('')+`</table></div></div>`);
+  pane(`<div class="box"><h3 style="margin-top:0">Add students</h3><small>One student per line. Short form: roll number, name, slot (1 or 2), password. Full form: roll number, name, slot, class, section, password. With school and batch: roll number, name, slot, class, section, school, batch (NEET, JEE or KCET), password.</small>
+  <textarea id="bulk" rows="5" placeholder="NEET001, Anita Rao, 1, XII, A, Sri Vidya School, NEET, Pass@1234"></textarea><button class="p" id="add">Create logins</button></div>
+  <div class="box"><div class="row"><label>Batch <select id="sf-b"><option value="">All</option>${['NEET','JEE','KCET'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>School <select id="sf-s"><option value="">All</option>${[...new Set(ps.map(p=>p.school).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label>Class <select id="sf-c"><option value="">All</option>${[...new Set(ps.map(p=>p.class_name).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label>Section <select id="sf-e"><option value="">All</option>${[...new Set(ps.map(p=>p.section).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
+  <input id="sf-q" placeholder="Search roll or name" style="width:160px"><label>Sort by <select id="sf-o"><option value="xr">Roll</option><option value="xn">Name</option><option value="xb">Batch</option><option value="xs">School</option><option value="xc">Class</option></select></label></div>
+  <p><small id="sf-n">${ps.length} students. Students cannot change any of these details.</small></p>
+  <details><summary>Set batch, school, class or section for all the students shown</summary><div class="row"><select id="ab-b"><option value="">Batch: no change</option>${['NEET','JEE','KCET'].map(x=>`<option>${x}</option>`).join('')}</select><input id="ab-s" placeholder="School: no change" style="width:170px"><input id="ab-c" placeholder="Class: no change" style="width:130px"><input id="ab-e" placeholder="Section: no change" style="width:130px"><button id="ab-go">Apply to shown students</button></div></details>
+  <div class="sc"><table id="stbl"><tr><th>Photo</th><th>Roll</th><th>Name</th><th>Class</th><th>Section</th><th>School</th><th>Batch</th><th>Slot</th><th>Active</th><th></th></tr>`+
+  ps.map(p=>`<tr data-row="1" data-xb="${esc(p.batch||'')}" data-xs="${esc(p.school||'')}" data-xc="${esc(p.class_name||'')}" data-xe="${esc(p.section||'')}" data-xr="${esc(p.roll_no)}" data-xn="${esc((p.full_name||'').toLowerCase())}" data-xq="${esc((p.roll_no+' '+(p.full_name||'')).toLowerCase())}"><td>${urls[p.photo_path]?`<img class="thumb" src="${esc(urls[p.photo_path])}" alt="">`:'<span class="av thumb" style="display:inline-flex">'+esc((p.full_name||p.roll_no||'?').trim()[0].toUpperCase())+'</span>'}<br><label class="mut"><small>Change</small><input type="file" accept="image/*" data-ph="${p.id}" style="max-width:110px"></label></td><td>${esc(p.roll_no)}</td><td><input data-nm="${p.id}" value="${esc(p.full_name)}" style="min-width:140px"></td><td><input data-cl="${p.id}" value="${esc(p.class_name)}" style="width:70px"></td><td><input data-sc="${p.id}" value="${esc(p.section)}" style="width:60px"></td><td><input data-sh="${p.id}" value="${esc(p.school)}" style="width:150px"></td><td><select data-bt="${p.id}"><option value=""></option>${['NEET','JEE','KCET'].map(x=>`<option ${p.batch===x?'selected':''}>${x}</option>`).join('')}</select></td><td><select data-slot="${p.id}"><option ${p.slot==1?'selected':''}>1</option><option ${p.slot==2?'selected':''}>2</option></select></td><td><input type="checkbox" data-act="${p.id}" ${p.active?'checked':''}></td><td><button data-rs="${esc(p.roll_no)}">Reset password</button> <button data-dst="${p.id}" style="color:var(--no)">Delete</button></td></tr>`).join('')+`</table></div></div>`);
   $('#add').onclick=async()=>{
     const students=$('#bulk').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split(',').map(x=>x.trim());
-      return a.length>=6?{roll:a[0],name:a[1],slot:+a[2],cls:a[3],sec:a[4],password:a.slice(5).join(',')}:{roll:a[0],name:a[1],slot:+a[2],cls:'',sec:'',password:a.slice(3).join(',')}});
+      const bt=(a[6]||'').toUpperCase();
+      if(a.length>=8&&['NEET','JEE','KCET'].includes(bt))return{roll:a[0],name:a[1],slot:+a[2],cls:a[3],sec:a[4],school:a[5],batch:bt,password:a.slice(7).join(',')};
+      return a.length>=6?{roll:a[0],name:a[1],slot:+a[2],cls:a[3],sec:a[4],school:'',batch:'',password:a.slice(5).join(',')}:{roll:a[0],name:a[1],slot:+a[2],cls:'',sec:'',school:'',batch:'',password:a.slice(3).join(',')}});
     if(!students.length)return say('Type at least one line',1);
     if(students.some(s=>!s.roll||!s.name||![1,2].includes(s.slot)||s.password.length<6))return say('Each line needs roll, name, slot 1 or 2, and a password of 6+ characters',1);
     say('Creating logins…');const {data,error}=await sb.functions.invoke('create-student',{body:{students:students.map(s=>({roll:s.roll,name:s.name,slot:s.slot,password:s.password}))}});
     if(error||!data)return say((error&&error.message)||'Failed',1);
     const bad=new Set((data.failed||[]).map(f=>f.roll));
-    for(const s of students)if(!bad.has(s.roll)&&(s.cls||s.sec))await sb.from('profiles').update({class_name:s.cls||null,section:s.sec||null}).eq('roll_no',s.roll);
+    for(const s of students)if(!bad.has(s.roll)&&(s.cls||s.sec||s.school||s.batch))await sb.from('profiles').update({class_name:s.cls||null,section:s.sec||null,school:s.school||null,batch:s.batch||null}).eq('roll_no',s.roll);
     say(`Created ${data.created}.`+(data.failed&&data.failed.length?' Problems: '+data.failed.map(f=>f.roll+' ('+f.error+')').join('; '):''),!!(data.failed&&data.failed.length));tStudents()};
-  const upd=(sel,col,msg)=>$$(sel).forEach(i=>i.onchange=async()=>{const {error}=await sb.from('profiles').update({[col]:i.value.trim()||null}).eq('id',i.dataset[Object.keys(i.dataset)[0]]);say(error?error.message:msg,!!error)});
+  const XM={full_name:'xn',class_name:'xc',section:'xe',school:'xs',batch:'xb'};
+  const upd=(sel,col,msg)=>$$(sel).forEach(i=>i.onchange=async()=>{const {error}=await sb.from('profiles').update({[col]:i.value.trim()||null}).eq('id',i.dataset[Object.keys(i.dataset)[0]]);say(error?error.message:msg,!!error);
+    if(!error){const tr=i.closest('tr');if(tr&&XM[col])tr.dataset[XM[col]]=col==='full_name'?i.value.trim().toLowerCase():i.value.trim()}});
+  const stRows=()=>[...document.querySelectorAll('#stbl tr[data-row]')];
+  const applyF=()=>{const fb=$('#sf-b').value,fs=$('#sf-s').value,fc=$('#sf-c').value,fe=$('#sf-e').value,q=$('#sf-q').value.trim().toLowerCase();let n=0;
+    stRows().forEach(r=>{const ok=(!fb||r.dataset.xb===fb)&&(!fs||r.dataset.xs===fs)&&(!fc||r.dataset.xc===fc)&&(!fe||r.dataset.xe===fe)&&(!q||r.dataset.xq.includes(q));r.style.display=ok?'':'none';if(ok)n++});
+    $('#sf-n').textContent=n+' of '+ps.length+' students shown. Students cannot change any of these details.'};
+  const sortR=()=>{const k=$('#sf-o').value,rs=stRows();if(!rs.length)return;const tb=rs[0].parentNode;rs.sort((x,y)=>String(x.dataset[k]).localeCompare(String(y.dataset[k]),undefined,{numeric:true})).forEach(r=>tb.appendChild(r))};
+  ['sf-b','sf-s','sf-c','sf-e'].forEach(k=>$('#'+k).onchange=applyF);$('#sf-q').oninput=applyF;$('#sf-o').onchange=sortR;
+  $('#ab-go').onclick=async()=>{const upd2={};if($('#ab-b').value)upd2.batch=$('#ab-b').value;if($('#ab-s').value.trim())upd2.school=$('#ab-s').value.trim();if($('#ab-c').value.trim())upd2.class_name=$('#ab-c').value.trim();if($('#ab-e').value.trim())upd2.section=$('#ab-e').value.trim();
+    const ids=stRows().filter(r=>r.style.display!=='none').map(r=>r.querySelector('[data-nm]').dataset.nm);
+    if(!Object.keys(upd2).length)return say('Choose at least one value to set',1);if(!ids.length)return say('No students shown',1);
+    if(!confirm('Change '+Object.keys(upd2).length+' field(s) for '+ids.length+' students?'))return say('Cancelled. Nothing was changed.',1);
+    let bad=null;for(let i=0;i<ids.length;i+=100){const {error}=await sb.from('profiles').update(upd2).in('id',ids.slice(i,i+100));if(error){bad=error;break}}
+    say(bad?bad.message:'Updated '+ids.length+' students',!!bad);tStudents()};
+  upd('[data-sh]','school','School saved');$$('[data-bt]').forEach(i=>i.onchange=async()=>{const {error}=await sb.from('profiles').update({batch:i.value||null}).eq('id',i.dataset.bt);say(error?error.message:'Batch saved',!!error);if(!error){const tr=i.closest('tr');if(tr)tr.dataset.xb=i.value}});
   upd('[data-nm]','full_name','Name saved');upd('[data-cl]','class_name','Class saved');upd('[data-sc]','section','Section saved');
   $$('[data-ph]').forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;const p=ps.find(x=>x.id==i.dataset.ph);say('Uploading photo…');
     try{const blob=await shrink(f,500),path=`${p.id}/${Date.now()}.jpg`;const {error}=await sb.storage.from('student-photos').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;
@@ -443,19 +466,26 @@ async function tResults(sel){
   const {data:ts=[]}=await sb.from('tests').select('id,title,marks_right,marks_wrong,numeric_wrong').order('id',{ascending:false});
   if(!ts.length)return pane('<p class="box">No tests yet.</p>');
   const id=sel||ts[0].id,T=ts.find(x=>x.id==id);
-  const [r,a]=await Promise.all([sb.from('results').select('score,profiles(roll_no,full_name,slot)').eq('test_id',id).order('score',{ascending:false}),sb.from('attempts').select('id,submitted_at').eq('test_id',id)]);
-  const rs=r.data||[],at=a.data||[];let rank=0,prev=null;
-  const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score}});
+  const [r,a]=await Promise.all([sb.from('results').select('score,profiles(roll_no,full_name,slot,school,batch,class_name,section)').eq('test_id',id).order('score',{ascending:false}),sb.from('attempts').select('id,submitted_at').eq('test_id',id)]);
+  const allP=(await sb.from('profiles').select('school,batch,class_name,section').eq('role','student')).data||[];
+  const okF=p=>(!RF.batch||p.batch==RF.batch)&&(!RF.school||p.school==RF.school)&&(!RF.cls||p.class_name==RF.cls)&&(!RF.sec||p.section==RF.sec);
+  const filtDesc=[RF.batch,RF.school,RF.cls&&'Class '+RF.cls,RF.sec&&'Section '+RF.sec].filter(Boolean).join(' · ');
+  const uq=k=>[...new Set(allP.map(p=>p[k]).filter(Boolean))].sort();
+  const fopt=(arr,v)=>'<option value="">All</option>'+arr.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('');
+  const rsAll=r.data||[],rs=rsAll.filter(x=>x.profiles&&okF(x.profiles)),at=a.data||[];let rank=0,prev=null;
+  const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score,school:x.profiles.school||'',batch:x.profiles.batch||'',cls:x.profiles.class_name||'',sec:x.profiles.section||''}});
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
-  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
-  <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
+  <div class="row"><label>Batch <select id="rf-b">${fopt(['NEET','JEE','KCET'],RF.batch)}</select></label><label>School <select id="rf-s">${fopt(uq('school'),RF.school)}</select></label><label>Class <select id="rf-c">${fopt(uq('class_name'),RF.cls)}</select></label><label>Section <select id="rf-e">${fopt(uq('section'),RF.sec)}</select></label></div>
+  <p>${at.length} started, ${rsAll.length} submitted.${filtDesc?' Showing '+rs.length+' for '+esc(filtDesc)+'. Ranks below are within this group.':''}</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
+  <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>School</th><th>Batch</th><th>Class</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${esc(x.school)}</td><td>${esc(x.batch)}</td><td>${esc([x.cls,x.sec].filter(Boolean).join(' '))}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
   $('#ts').onchange=e=>tResults(+e.target.value);
+  [['rf-b','batch'],['rf-s','school'],['rf-c','cls'],['rf-e','sec']].forEach(([k,f])=>$('#'+k).onchange=e=>{RF[f]=e.target.value;tResults(id)});
   $('#rs').onclick=async()=>{const {data,error}=await sb.rpc('rescore_test',{p_test_id:id});if(error)return say(error.message,1);say('Re-scored '+data+' students');tResults(id)};
-  $('#dl').onclick=()=>dlCSV('results.csv',[['Rank','Roll','Name','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.slot,x.score])]);
+  $('#dl').onclick=()=>dlCSV('results'+(filtDesc?' - '+filtDesc.replace(/[^A-Za-z0-9 ]+/g,' '):'')+'.csv',[['Rank','Roll','Name','School','Batch','Class','Section','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.school,x.batch,x.cls,x.sec,x.slot,x.score])]);
   const dD=iso=>new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
   const pdfBase=async()=>{
-    if(!REP||REP.id!=id)await $('#sr').onclick();
-    if(!REP||REP.id!=id)return null;
+    if(!REP||REP.id!=id||REP.fk!=JSON.stringify(RF))await $('#sr').onclick();
+    if(!REP||REP.id!=id||REP.fk!=JSON.stringify(RF))return null;
     const sl=await sb.from('test_slots').select('slot,starts_at').eq('test_id',id);
     const dates=[...new Set((sl.data||[]).map(x=>dD(x.starts_at)))].join(' / ');
     const ppl=REP.people;let rk=0,pv=null;ppl.forEach((z,i)=>{if(z.marks!==pv){rk=i+1;pv=z.marks}z.rank=rk});
@@ -465,13 +495,13 @@ async function tResults(sel){
   const cls=p=>[p.class_name,p.section].filter(Boolean).join(' ');
   const TH='border:1px solid #888;padding:4px 6px;background:#eee;text-align:left',TD='border:1px solid #888;padding:4px 6px';
   $('#rp').onclick=async()=>{const R=await pdfBase();if(!R)return;
-    printDoc(`<div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Rank list &middot; Date: ${esc(R.dates)} &middot; Subjects: ${esc(R.subs.join(', '))}</div><div>Students: ${R.n} &middot; Maximum marks: ${R.maxm} &middot; Class average: ${R.avg} &middot; Top score: ${R.top}</div></div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead style="display:table-header-group"><tr>${['Rank','Roll','Name','Class','Slot',...R.subs.map(x=>x+' marks'),'Total'].map(h=>`<th style="${TH}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.people.map(z=>`<tr style="break-inside:avoid"><td style="${TD}">${z.rank}</td><td style="${TD}">${esc(z.p.roll_no)}</td><td style="${TD}">${esc(z.p.full_name||'')}</td><td style="${TD}">${esc(cls(z.p))}</td><td style="${TD}">${esc(z.p.slot||'')}</td>${R.subs.map(x=>`<td style="${TD}">${R.mk(z.per[x])}</td>`).join('')}<td style="${TD}"><b>${z.marks}</b></td></tr>`).join('')}</tbody></table>`)};
+    printDoc(`<div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Rank list${R.filt?' &middot; '+esc(R.filt):''} &middot; Date: ${esc(R.dates)} &middot; Subjects: ${esc(R.subs.join(', '))}</div><div>Students: ${R.n} &middot; Maximum marks: ${R.maxm} &middot; Class average: ${R.avg} &middot; Top score: ${R.top}</div></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead style="display:table-header-group"><tr>${['Rank','Roll','Name','School','Batch','Class','Slot',...R.subs.map(x=>x+' marks'),'Total'].map(h=>`<th style="${TH}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.people.map(z=>`<tr style="break-inside:avoid"><td style="${TD}">${z.rank}</td><td style="${TD}">${esc(z.p.roll_no)}</td><td style="${TD}">${esc(z.p.full_name||'')}</td><td style="${TD}">${esc(z.p.school||'')}</td><td style="${TD}">${esc(z.p.batch||'')}</td><td style="${TD}">${esc(cls(z.p))}</td><td style="${TD}">${esc(z.p.slot||'')}</td>${R.subs.map(x=>`<td style="${TD}">${R.mk(z.per[x])}</td>`).join('')}<td style="${TD}"><b>${z.marks}</b></td></tr>`).join('')}</tbody></table>`)};
   $('#sp').onclick=async()=>{const R=await pdfBase();if(!R)return;
     const pages=R.people.map((z,i)=>`<div class="${i<R.n-1?'pgb':''}" style="padding:6px 4px"><div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Result sheet &middot; Date: ${esc(R.dates)}</div></div>
-      <table style="width:100%;font-size:14px;margin:14px 0"><tr><td><b>Name:</b> ${esc(z.p.full_name||'')}</td><td><b>Roll no:</b> ${esc(z.p.roll_no)}</td></tr><tr><td><b>Class:</b> ${esc(cls(z.p)||'-')}</td><td><b>Slot:</b> ${esc(z.p.slot||'-')}</td></tr></table>
+      <table style="width:100%;font-size:14px;margin:14px 0"><tr><td><b>Name:</b> ${esc(z.p.full_name||'')}</td><td><b>Roll no:</b> ${esc(z.p.roll_no)}</td></tr><tr><td><b>Class:</b> ${esc(cls(z.p)||'-')}</td><td><b>Slot:</b> ${esc(z.p.slot||'-')}</td></tr><tr><td><b>School:</b> ${esc(z.p.school||'-')}</td><td><b>Batch:</b> ${esc(z.p.batch||'-')}</td></tr></table>
       <table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${['Subject','Correct','Incorrect','Not attempted','Marks'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>${R.subs.map(x=>{const c=z.per[x],mx=R.qs.filter(q=>(q.subject||'General')===x).length*(T.marks_right||0);return `<tr><td style="${TD}">${esc(x)}</td><td style="${TD}">${c.C}</td><td style="${TD}">${c.W}</td><td style="${TD}">${c.U}</td><td style="${TD}">${R.mk(c)} / ${mx}</td></tr>`}).join('')}<tr><td style="${TD}"><b>Total</b></td><td style="${TD}"><b>${z.tot.C}</b></td><td style="${TD}"><b>${z.tot.W}</b></td><td style="${TD}"><b>${z.tot.U}</b></td><td style="${TD}"><b>${z.marks} / ${R.maxm}</b></td></tr></table>
-      <p style="font-size:16px;margin-top:16px"><b>Rank: ${z.rank} of ${R.n}</b> &nbsp;&middot;&nbsp; Class average: ${R.avg} &nbsp;&middot;&nbsp; Top score: ${R.top}${R.maxm>0?' &nbsp;&middot;&nbsp; Percentage: '+Math.round(z.marks/R.maxm*1000)/10+'%':''}</p></div>`).join('');
+      <p style="font-size:16px;margin-top:16px"><b>Rank${R.filt?' in '+esc(R.filt):''}: ${z.rank} of ${R.n}</b> &nbsp;&middot;&nbsp; Class average: ${R.avg} &nbsp;&middot;&nbsp; Top score: ${R.top}${R.maxm>0?' &nbsp;&middot;&nbsp; Percentage: '+Math.round(z.marks/R.maxm*1000)/10+'%':''}</p></div>`).join('');
     printDoc(pages)};
   $('#al').onclick=async()=>{say('Loading activity log…');
     try{
@@ -481,7 +511,7 @@ async function tResults(sel){
       const evs=ats.length?await fetchAll(()=>sb.from('attempt_events').select('id,attempt_id,kind,at').in('attempt_id',ats.map(x=>x.id)).order('id')):[];
       const nm={tab_hidden:'Left the tab',fullscreen_exit:'Left full screen',logged_out_elsewhere:'Logged out (account was opened on another device or tab)',resumed:'Resumed the test (logged in again or reloaded)'};
       const h=['Roll','Name','Event','Time (IST)','Test status'];
-      const b=evs.map(e=>{const a=am[e.attempt_id]||{},p=pm[a.student_id]||{};return[p.roll_no||'?',p.full_name||'',nm[e.kind]||e.kind,new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),a.submitted_at?'Submitted':'In progress']}).sort((u,v)=>String(u[0]).localeCompare(String(v[0]),undefined,{numeric:true}));
+      const b=evs.filter(e=>okF(pm[(am[e.attempt_id]||{}).student_id]||{})).map(e=>{const a=am[e.attempt_id]||{},p=pm[a.student_id]||{};return[p.roll_no||'?',p.full_name||'',nm[e.kind]||e.kind,new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),a.submitted_at?'Submitted':'In progress']}).sort((u,v)=>String(u[0]).localeCompare(String(v[0]),undefined,{numeric:true}));
       $('#rep').innerHTML=`<div class="box"><h3 style="margin-top:0">Activity log (${b.length} events)</h3><small>Tab or full-screen exits, forced logouts and resumed tests. A few events are normal on phones.</small><br><button id="d3">Download CSV</button><div class="sc"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${b.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
       $('#d3').onclick=()=>dlCSV('activity-log.csv',[h,...b]);say('Activity log ready');
     }catch(e){say('Activity log failed: '+(e.message||e),1)}};
@@ -491,7 +521,7 @@ async function tResults(sel){
       const keys=qs.length?await fetchAll(()=>sb.from('answer_keys').select('question_id,correct,tolerance').in('question_id',qs.map(q=>q.id)).order('question_id')):[];
       const km=Object.fromEntries(keys.map(k=>[k.question_id,k.correct])),tm=Object.fromEntries(keys.map(k=>[k.question_id,k.tolerance]));
       const ats=await fetchAll(()=>sb.from('attempts').select('*').eq('test_id',id).not('submitted_at','is',null).order('id'));
-      const profs=await fetchAll(()=>sb.from('profiles').select('id,roll_no,full_name,slot,class_name,section').eq('role','student').order('id'));
+      const profs=await fetchAll(()=>sb.from('profiles').select('id,roll_no,full_name,slot,class_name,section,school,batch').eq('role','student').order('id'));
       const pm=Object.fromEntries(profs.map(p=>[p.id,p]));
       const evs=ats.length?await fetchAll(()=>sb.from('attempt_events').select('id,attempt_id,kind').in('attempt_id',ats.map(x=>x.id)).order('id')):[];
       const evc={},evl={},evr={};evs.forEach(e=>{const m=e.kind==='logged_out_elsewhere'?evl:e.kind==='resumed'?evr:evc;m[e.attempt_id]=(m[e.attempt_id]||0)+1});
@@ -499,19 +529,19 @@ async function tResults(sel){
       const by={};resp.forEach(x=>{(by[x.attempt_id]=by[x.attempt_id]||{})[x.question_id]=x.chosen});
       const subs=[...new Set(qs.map(q=>q.subject||'General'))];
       const mk=c=>c.C*T.marks_right+(c.W-(c.N||0))*T.marks_wrong+(c.N||0)*(T.numeric_wrong||0);
-      const people=ats.map(x=>{const pid=Object.entries(x).filter(([k])=>k!=='id').map(([k,v])=>v).find(v=>pm[v]);const p=pm[pid]||{roll_no:'?',full_name:''};
+      let people=ats.map(x=>{const pid=Object.entries(x).filter(([k])=>k!=='id').map(([k,v])=>v).find(v=>pm[v]);const p=pm[pid]||{roll_no:'?',full_name:''};
         const tot={C:0,W:0,U:0,N:0},per={};subs.forEach(s=>per[s]={C:0,W:0,U:0,N:0});
         qs.forEach(q=>{const m=(by[x.id]||{})[q.id],st=stat(m,km[q.id],q,tm[q.id]);tot[st]++;per[q.subject||'General'][st]++;if(st==='W'&&isNum(q)){tot.N++;per[q.subject||'General'].N++}});
-        return{p,tot,per,marks:mk(tot),sw:evc[x.id]||0,lo:evl[x.id]||0,rz:evr[x.id]||0}}).sort((u,v)=>v.marks-u.marks);
-      const head=['Rank','Roll','Name','Class','Section','Slot','Correct','Incorrect','Not attempted','Marks','Screen exits','Logged out elsewhere','Resumed',...subs.flatMap(s=>[s+' correct',s+' incorrect',s+' not attempted',s+' marks'])];
-      const body=people.map((z,i)=>[i+1,z.p.roll_no,z.p.full_name||'',z.p.class_name||'',z.p.section||'',z.p.slot||'',z.tot.C,z.tot.W,z.tot.U,z.marks,z.sw,z.lo,z.rz,...subs.flatMap(s=>[z.per[s].C,z.per[s].W,z.per[s].U,mk(z.per[s])])]);
+        return{p,tot,per,marks:mk(tot),sw:evc[x.id]||0,lo:evl[x.id]||0,rz:evr[x.id]||0}}).sort((u,v)=>v.marks-u.marks);people=people.filter(z=>okF(z.p));
+      const head=['Rank','Roll','Name','Class','Section','School','Batch','Slot','Correct','Incorrect','Not attempted','Marks','Screen exits','Logged out elsewhere','Resumed',...subs.flatMap(s=>[s+' correct',s+' incorrect',s+' not attempted',s+' marks'])];
+      const body=people.map((z,i)=>[i+1,z.p.roll_no,z.p.full_name||'',z.p.class_name||'',z.p.section||'',z.p.school||'',z.p.batch||'',z.p.slot||'',z.tot.C,z.tot.W,z.tot.U,z.marks,z.sw,z.lo,z.rz,...subs.flatMap(s=>[z.per[s].C,z.per[s].W,z.per[s].U,mk(z.per[s])])]);
       const qrows=qs.map(q=>{const o=q.options||[],cnt={},n={C:0,W:0,U:0};ats.forEach(x=>{const m=(by[x.id]||{})[q.id];if(m==null||m==='')n.U++;else{okAns(m,km[q.id],q,tm[q.id])?n.C++:n.W++;cnt[m]=(cnt[m]||0)+1}});
         const tot=ats.length||1,wrong=Object.entries(cnt).filter(([k])=>!okAns(k,km[q.id],q,tm[q.id])).sort((u,v)=>v[1]-u[1])[0],wi=wrong?o.indexOf(wrong[0]):-1,ci=o.indexOf(km[q.id]);
         return[q.position,q.subject||'General',isNum(q)?km[q.id]:ci<0?'?':'ABCD'[ci],Math.round(100*n.C/tot)+'%',Math.round(100*n.W/tot)+'%',Math.round(100*n.U/tot)+'%',wrong?(isNum(q)?wrong[0]:('ABCD'[wi]||'?'))+' ('+Math.round(100*wrong[1]/tot)+'%)':'-']});
       const qh=['Q','Subject','Correct option or value','% correct','% wrong','% not attempted','Most chosen wrong answer'];
       const tbl=(h,b)=>`<div class="sc"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${b.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
       $('#rep').innerHTML=`<div class="box"><h3 style="margin-top:0">Student report (${people.length} submitted)</h3><button id="d1">Download CSV</button>${tbl(head,body)}</div><div class="box"><h3 style="margin-top:0">Question analysis</h3><small>Hard questions have a low % correct. Check questions where one wrong option is chosen very often.</small><br><button id="d2">Download CSV</button>${tbl(qh,qrows)}</div>`;
-      $('#d1').onclick=()=>dlCSV('student-report.csv',[head,...body]);$('#d2').onclick=()=>dlCSV('question-analysis.csv',[qh,...qrows]);REP={id,T,people,subs,qs,mk};say('Report ready');
+      $('#d1').onclick=()=>dlCSV('student-report.csv',[head,...body]);$('#d2').onclick=()=>dlCSV('question-analysis.csv',[qh,...qrows]);REP={id,T,people,subs,qs,mk,fk:JSON.stringify(RF),filt:filtDesc};say('Report ready');
     }catch(e){say('Report failed: '+(e.message||e),1)}};
 }
 boot();
