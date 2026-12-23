@@ -57,7 +57,7 @@ async function claimSess(){let t=sessTok();if(t){TOK=t;return}t=(window.crypto&&
   const {error}=await sb.rpc('claim_session',{p_token:t});if(error)return;TOK=t;try{sessionStorage.setItem('sc_tok',t)}catch(e){}}
 function startBeat(){clearInterval(beat);beat=setInterval(async()=>{if(!ME||ME.role==='admin'||!TOK)return;
   const {data,error}=await sb.rpc('check_session',{p_token:TOK});
-  if(!error&&data===false){clearInterval(beat);clearInterval(tick);ex=null;TOK=null;try{sessionStorage.removeItem('sc_tok')}catch(e){}await sb.auth.signOut();ME=null;
+  if(!error&&data===false){clearInterval(beat);clearInterval(tick);if(ex&&!ex.done){try{await sb.rpc('log_event',{p_attempt:ex.att.id,p_kind:'logged_out_elsewhere'})}catch(e){}}ex=null;TOK=null;try{sessionStorage.removeItem('sc_tok')}catch(e){}await sb.auth.signOut();ME=null;
     loginView('You were logged out because this account was opened on another device or tab. Your saved answers are safe. Log in again to continue.')}},15000)}
 function logEv(kind){if(!ex||ex.done)return;ex.tabs=(ex.tabs||0)+1;sb.rpc('log_event',{p_attempt:ex.att.id,p_kind:kind}).then(()=>{},()=>{})}
 function warnBar(m){const w=$('#warn');if(!w)return;w.innerHTML=m?`<div class="warnbar"><span>${m}</span><button id="wk">OK</button></div>`:'';if(m)$('#wk').onclick=()=>warnBar('')}
@@ -169,6 +169,7 @@ async function startExam(t){
   if(t.shuffle_questions){const pm=shuf(list.length,att.id*7919+13);list=pm.map(k=>list[k])}
   list.forEach(q=>{const n=(q.options||[]).length;q.ord=(t.shuffle_options&&!isNum(q)&&n>1&&!fixedOpts(q))?shuf(n,att.id*100003+q.id):[...Array(n).keys()]});
   ex={t,att,qs:list,ans,cur:0,seen:new Set([0]),pend:new Set(),busy:false,done:false,end:new Date(att.started_at).getTime()+t.minutes*60000,sure:false,tabs:0,fs:false};
+  if((rs.data||[]).length||Date.now()-new Date(att.started_at).getTime()>90000)sb.rpc('log_event',{p_attempt:att.id,p_kind:'resumed'}).then(()=>{},()=>{});
   view(`<header><span>${esc(ME.full_name||ME.roll_no)} · ${esc(t.title)}</span><span id="time"></span></header><div id="warn"></div>
   <main class="nosel"><section id="qbox" class="box"><small id="num"></small><div id="imgs"></div><p id="q" style="white-space:pre-wrap"></p><div id="opts"></div>
   <div class="row"><button id="prev">Previous</button><button id="clear">Clear</button><button id="mark">Mark for review</button><button class="p" id="next">Save &amp; next</button></div><p><small id="sv"></small></p></section>
@@ -437,11 +438,23 @@ async function tResults(sel){
   const rs=r.data||[],at=a.data||[];let rank=0,prev=null;
   const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score}});
   pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
-  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button>
+  <p>${at.length} started, ${rs.length} submitted.</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button>
   <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
   $('#ts').onchange=e=>tResults(+e.target.value);
   $('#rs').onclick=async()=>{const {data,error}=await sb.rpc('rescore_test',{p_test_id:id});if(error)return say(error.message,1);say('Re-scored '+data+' students');tResults(id)};
   $('#dl').onclick=()=>dlCSV('results.csv',[['Rank','Roll','Name','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.slot,x.score])]);
+  $('#al').onclick=async()=>{say('Loading activity log…');
+    try{
+      const ats=await fetchAll(()=>sb.from('attempts').select('id,student_id,submitted_at').eq('test_id',id).order('id'));
+      const profs=await fetchAll(()=>sb.from('profiles').select('id,roll_no,full_name').eq('role','student').order('id'));
+      const pm=Object.fromEntries(profs.map(q=>[q.id,q])),am=Object.fromEntries(ats.map(x=>[x.id,x]));
+      const evs=ats.length?await fetchAll(()=>sb.from('attempt_events').select('id,attempt_id,kind,at').in('attempt_id',ats.map(x=>x.id)).order('id')):[];
+      const nm={tab_hidden:'Left the tab',fullscreen_exit:'Left full screen',logged_out_elsewhere:'Logged out (account was opened on another device or tab)',resumed:'Resumed the test (logged in again or reloaded)'};
+      const h=['Roll','Name','Event','Time (IST)','Test status'];
+      const b=evs.map(e=>{const a=am[e.attempt_id]||{},p=pm[a.student_id]||{};return[p.roll_no||'?',p.full_name||'',nm[e.kind]||e.kind,new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}),a.submitted_at?'Submitted':'In progress']}).sort((u,v)=>String(u[0]).localeCompare(String(v[0]),undefined,{numeric:true}));
+      $('#rep').innerHTML=`<div class="box"><h3 style="margin-top:0">Activity log (${b.length} events)</h3><small>Tab or full-screen exits, forced logouts and resumed tests. A few events are normal on phones.</small><br><button id="d3">Download CSV</button><div class="sc"><table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${b.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
+      $('#d3').onclick=()=>dlCSV('activity-log.csv',[h,...b]);say('Activity log ready');
+    }catch(e){say('Activity log failed: '+(e.message||e),1)}};
   $('#sr').onclick=async()=>{say('Building report… this can take a few seconds');
     try{
       const qs=await fetchAll(()=>sb.from('questions').select('id,position,subject,options,qtype').eq('test_id',id).order('position'));
@@ -450,8 +463,8 @@ async function tResults(sel){
       const ats=await fetchAll(()=>sb.from('attempts').select('*').eq('test_id',id).not('submitted_at','is',null).order('id'));
       const profs=await fetchAll(()=>sb.from('profiles').select('id,roll_no,full_name,slot,class_name,section').eq('role','student').order('id'));
       const pm=Object.fromEntries(profs.map(p=>[p.id,p]));
-      const evs=ats.length?await fetchAll(()=>sb.from('attempt_events').select('id,attempt_id').in('attempt_id',ats.map(x=>x.id)).order('id')):[];
-      const evc={};evs.forEach(e=>evc[e.attempt_id]=(evc[e.attempt_id]||0)+1);
+      const evs=ats.length?await fetchAll(()=>sb.from('attempt_events').select('id,attempt_id,kind').in('attempt_id',ats.map(x=>x.id)).order('id')):[];
+      const evc={},evl={},evr={};evs.forEach(e=>{const m=e.kind==='logged_out_elsewhere'?evl:e.kind==='resumed'?evr:evc;m[e.attempt_id]=(m[e.attempt_id]||0)+1});
       const resp=ats.length?await fetchAll(()=>sb.from('responses').select('attempt_id,question_id,chosen').in('attempt_id',ats.map(x=>x.id)).order('attempt_id').order('question_id')):[];
       const by={};resp.forEach(x=>{(by[x.attempt_id]=by[x.attempt_id]||{})[x.question_id]=x.chosen});
       const subs=[...new Set(qs.map(q=>q.subject||'General'))];
@@ -459,9 +472,9 @@ async function tResults(sel){
       const people=ats.map(x=>{const pid=Object.entries(x).filter(([k])=>k!=='id').map(([k,v])=>v).find(v=>pm[v]);const p=pm[pid]||{roll_no:'?',full_name:''};
         const tot={C:0,W:0,U:0,N:0},per={};subs.forEach(s=>per[s]={C:0,W:0,U:0,N:0});
         qs.forEach(q=>{const m=(by[x.id]||{})[q.id],st=stat(m,km[q.id],q,tm[q.id]);tot[st]++;per[q.subject||'General'][st]++;if(st==='W'&&isNum(q)){tot.N++;per[q.subject||'General'].N++}});
-        return{p,tot,per,marks:mk(tot),sw:evc[x.id]||0}}).sort((u,v)=>v.marks-u.marks);
-      const head=['Rank','Roll','Name','Class','Section','Slot','Correct','Incorrect','Not attempted','Marks','Screen exits',...subs.flatMap(s=>[s+' correct',s+' incorrect',s+' not attempted',s+' marks'])];
-      const body=people.map((z,i)=>[i+1,z.p.roll_no,z.p.full_name||'',z.p.class_name||'',z.p.section||'',z.p.slot||'',z.tot.C,z.tot.W,z.tot.U,z.marks,z.sw,...subs.flatMap(s=>[z.per[s].C,z.per[s].W,z.per[s].U,mk(z.per[s])])]);
+        return{p,tot,per,marks:mk(tot),sw:evc[x.id]||0,lo:evl[x.id]||0,rz:evr[x.id]||0}}).sort((u,v)=>v.marks-u.marks);
+      const head=['Rank','Roll','Name','Class','Section','Slot','Correct','Incorrect','Not attempted','Marks','Screen exits','Logged out elsewhere','Resumed',...subs.flatMap(s=>[s+' correct',s+' incorrect',s+' not attempted',s+' marks'])];
+      const body=people.map((z,i)=>[i+1,z.p.roll_no,z.p.full_name||'',z.p.class_name||'',z.p.section||'',z.p.slot||'',z.tot.C,z.tot.W,z.tot.U,z.marks,z.sw,z.lo,z.rz,...subs.flatMap(s=>[z.per[s].C,z.per[s].W,z.per[s].U,mk(z.per[s])])]);
       const qrows=qs.map(q=>{const o=q.options||[],cnt={},n={C:0,W:0,U:0};ats.forEach(x=>{const m=(by[x.id]||{})[q.id];if(m==null||m==='')n.U++;else{okAns(m,km[q.id],q,tm[q.id])?n.C++:n.W++;cnt[m]=(cnt[m]||0)+1}});
         const tot=ats.length||1,wrong=Object.entries(cnt).filter(([k])=>!okAns(k,km[q.id],q,tm[q.id])).sort((u,v)=>v[1]-u[1])[0],wi=wrong?o.indexOf(wrong[0]):-1,ci=o.indexOf(km[q.id]);
         return[q.position,q.subject||'General',isNum(q)?km[q.id]:ci<0?'?':'ABCD'[ci],Math.round(100*n.C/tot)+'%',Math.round(100*n.W/tot)+'%',Math.round(100*n.U/tot)+'%',wrong?(isNum(q)?wrong[0]:('ABCD'[wi]||'?'))+' ('+Math.round(100*wrong[1]/tot)+'%)':'-']});
