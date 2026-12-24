@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>NEET/JEE Study Circle</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b2a4a">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#5d6b7a;--line:#d5dce3;--acc:#1d5fbf;--ok:#1e8e4e;--no:#c6392c;--rev:#7a4bb3}
-@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#19212a;--ink:#e8edf2;--mut:#9aa8b6;--line:#32404e;--acc:#5b9bf0}}
+:root{--bg:#e3eaf3;--card:#fff;--ink:#14202e;--mut:#4f6074;--line:#bccadb;--acc:#1b4f94;--ok:#1f8a4c;--no:#c8372b;--rev:#6a3fa0;--navy:#0a2647;--navy2:#17477f;--gold:#c9a227;--tile:#e8eff8;--btn:#e9f0fa;--btnink:#0a2647;--th:#d3e0f0;--head:#0a2647;--zebra:rgba(27,79,148,.06);--sel:#d3e4fb}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1522;--card:#13202f;--ink:#e6edf5;--mut:#98a9bd;--line:#2a3d53;--acc:#4f8fe0;--navy:#06101d;--navy2:#123764;--tile:#1a2b40;--btn:#1c2e45;--btnink:#e6edf5;--th:#1e3350;--head:#bcd3f0;--zebra:rgba(79,143,224,.07);--sel:#1f3d66}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 12px;background:var(--card);color:var(--ink);margin:3px 0}
 textarea,input[type=text],input[type=password],input[type=number],input:not([type]){width:100%}
@@ -24,7 +24,40 @@ main{display:flex;flex-wrap:wrap;align-items:flex-start;max-width:1000px;margin:
 .thumb{width:40px;height:40px;border-radius:50%;object-fit:cover;vertical-align:middle}
 #pv{max-width:820px;margin:0 auto;padding:16px;background:#fff;color:#000}#pv img{max-width:100%;max-height:320px;display:block;margin:6px 0}
 .pq{break-inside:avoid;margin:14px 0;padding-bottom:8px;border-bottom:1px solid #ccc}.po{margin:3px 0 3px 18px}.po.ok{font-weight:700}.pe{margin:6px 0 0 18px;font-size:14px;background:#f3f3f3;padding:6px 8px;border-radius:6px}
+#pv{-webkit-print-color-adjust:exact;print-color-adjust:exact}#pv .lh img{margin:0;display:block}
+#app .lh,#app .lh *{color:var(--head)!important;border-color:var(--head)!important}
 @media print{.pgb{break-after:page;page-break-after:always}body.pvmode #app,.noprint{display:none!important}body{background:#fff}#pv{padding:0;max-width:none}header{position:static}}
+
+/* ---- classic exam theme ---- */
+body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:linear-gradient(180deg,var(--tile) 0,var(--bg) 280px) fixed,var(--bg);min-height:100vh}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;color:var(--head);letter-spacing:.2px}
+header{background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;border-bottom:3px solid var(--gold);box-shadow:0 2px 8px rgba(5,20,40,.35)}
+header small{color:#c9d8ea}header b{letter-spacing:.4px}
+header button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.4)}
+header .av{border:2px solid var(--gold)}
+#time{background:#05172c;color:#ffd75e;border:1px solid var(--gold);border-radius:6px;padding:3px 14px;font-size:19px;letter-spacing:1px}
+.box{border:1px solid var(--line);border-top:3px solid var(--acc);box-shadow:0 2px 6px rgba(10,38,71,.12)}
+button{background:var(--btn);color:var(--btnink);border-color:var(--line)}button:hover{filter:brightness(.95)}
+.p,button.p{background:linear-gradient(180deg,#2565b8,#123a73);border-color:#0d2d5a;color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.3)}.p:hover{filter:brightness(1.12)}
+#app th{background:var(--th);color:var(--head);font-weight:600;border-bottom:2px solid var(--acc)}
+#app tr:nth-child(even) td{background:var(--zebra)}
+input,select,textarea{background:var(--card);border-color:var(--line)}input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:0}
+.login{border-top:none;padding-top:0;overflow:hidden}.login h1{background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;margin:0 -14px 12px!important;padding:20px 14px 14px;border-bottom:3px solid var(--gold);font-size:24px!important;text-align:center}
+.login>p.mut{text-align:center;letter-spacing:2px;text-transform:uppercase;font-size:12px}
+#num{display:block;background:var(--tile);color:var(--head);padding:5px 12px;border-radius:6px;font-weight:700;margin-bottom:10px;border-left:5px solid var(--acc)}
+#q{font-size:18px;line-height:1.65}
+.o{background:var(--tile);border:1px solid var(--line);border-left:6px solid #8fa9cb;border-radius:8px;padding:12px 14px;color:var(--ink)}
+.o:hover{background:var(--sel)}
+.o.on{background:var(--sel);border:2px solid var(--acc);border-left:8px solid var(--acc);color:var(--head);font-weight:600}
+#pal{gap:7px}#pal button{background:linear-gradient(180deg,#eef2f7,#d5dde8);color:#243244;border:1px solid #aebbcc;font-weight:700;border-radius:6px;padding:9px 0}
+#pal .seen{background:linear-gradient(180deg,#e0523f,#b52b1d);color:#fff;border-color:#8f1f14}
+#pal .done{background:linear-gradient(180deg,#38ad63,#1b7a42);color:#fff;border-color:#14602f}
+#pal .rev{background:linear-gradient(180deg,#8a5ec4,#5b3490);color:#fff;border-color:#472872;border-radius:50%}
+#pal .cur{outline:3px solid #e0b422;outline-offset:1px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:10px 0;color:var(--mut)}.lg i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px;border:1px solid rgba(0,0,0,.25)}
+.chip{background:var(--btn)}.chip.on{background:linear-gradient(180deg,#2565b8,#123a73);color:#fff}
+.tabs button{font-weight:600}
+.warnbar{background:#fff1d6;border-color:#d9a441;color:#6b4300}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .warnbar{background:#fff4e5;border:1px solid #f0b86e;color:#7a4b00;padding:8px 12px;border-radius:8px;margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .nosel{-webkit-user-select:none;user-select:none}.nosel input{-webkit-user-select:text;user-select:text}
@@ -39,6 +72,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const view=h=>{$('#app').innerHTML=h};const pane=h=>{$('#pane').innerHTML=h};
 const say=(t,bad)=>{const n=$('#note');if(n){n.textContent=t;n.style.color=bad?'var(--no)':'var(--ok)'}};
 const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+let BR={name:'NEET/JEE Study Circle',tag:'',logo1:'',logo2:''},SCH=null;
+const imgTag=(src,h,st)=>src?`<img src="${esc(src)}" alt="" style="max-height:${h}px;max-width:${h*2.4}px;object-fit:contain;margin:0;${st||''}">`:'';
+const hl=()=>BR.logo1?`<span style="background:#fff;border-radius:8px;padding:3px 8px;display:inline-flex;align-items:center">${imgTag(BR.logo1,34)}</span>`:'';
+async function loadBrand(){try{const {data}=await sb.from('branding').select('key,value');(data||[]).forEach(r=>{if(r.key==='inst_name'&&r.value)BR.name=r.value;if(r.key==='inst_tag')BR.tag=r.value||'';if(r.key==='logo1')BR.logo1=r.value||'';if(r.key==='logo2')BR.logo2=r.value||''})}catch(e){}}
+async function loadSch(force){if(SCH&&!force)return SCH;SCH={};try{const {data}=await sb.from('school_logos').select('*');(data||[]).forEach(r=>SCH[r.school]=r)}catch(e){}return SCH}
+function lh(school){const sc=school&&SCH&&SCH[school],sname=sc?(sc.display_name||school):(school||'');let L,R;
+  if(school){L=sc&&sc.logo?sc.logo:BR.logo1;R=sc&&sc.logo?BR.logo1:BR.logo2}else{L=BR.logo1;R=BR.logo2}
+  const big='font:bold 24px Georgia,serif;color:#0a2647;letter-spacing:.5px;text-transform:uppercase';
+  const mid=school?`<div style="${big}">${esc(sname)}</div><div style="font-size:13px;color:#444;margin-top:2px">${esc(BR.name)}${BR.tag?' &middot; '+esc(BR.tag):''}</div>`:`<div style="${big}">${esc(BR.name)}</div>${BR.tag?`<div style="font-size:13px;color:#444;margin-top:2px">${esc(BR.tag)}</div>`:''}`;
+  return `<div class="lh" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;margin-bottom:10px;border-bottom:4px double #0a2647"><div style="width:120px;text-align:left">${imgTag(L,70)}</div><div style="flex:1;text-align:center">${mid}</div><div style="width:120px;text-align:right">${imgTag(R,70)}</div></div>`}
+function logoData(f,maxW=420,maxH=210){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,maxW/im.width,maxH/im.height),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/png');d.length>400000?no(new Error('This logo is too detailed. Use a simpler image.')):ok(d)};im.onerror=()=>no(new Error('Could not read this image'));im.src=u})}
 let REP=null;let RF={batch:'',school:'',cls:'',sec:''};let SKEW=0;const nowMs=()=>Date.now()+SKEW;
 async function syncClock(){try{const t0=Date.now();const {data,error}=await sb.rpc('server_now');const t1=Date.now();if(!error&&data){const sv=new Date(data).getTime();if(!isNaN(sv))SKEW=sv-(t0+t1)/2}}catch(e){}}
 const loc=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -79,7 +123,7 @@ async function printPaper(t,qs,ans){
   const d=document.createElement('div');d.id='pv';
   const keyLetter=q=>{const k=one(q.answer_keys),o=q.options||[],i=o.indexOf(k&&k.correct);return isNum(q)?(k&&k.correct):i<0?'?':'ABCD'[i]};
   d.innerHTML=`<div class="noprint" style="padding:8px 0"><button class="p" id="pv-p">Print / Save as PDF</button> <button id="pv-x">Close</button><br><small>In the print window, choose "Save as PDF" as the printer, then tap Save.</small></div>
-  <h2 style="margin:0">${esc(t.title)}${ans?' (with answers)':''}</h2><p>${esc(t.exam)} &middot; ${t.minutes} min &middot; Correct +${t.marks_right}, wrong ${t.marks_wrong} &middot; ${qs.length} questions</p>`+
+  ${lh(null)}<h2 style="margin:0">${esc(t.title)}${ans?' (with answers)':''}</h2><p>${esc(t.exam)} &middot; ${t.minutes} min &middot; Correct +${t.marks_right}, wrong ${t.marks_wrong} &middot; ${qs.length} questions</p>`+
   qs.map(q=>{const k=one(q.answer_keys),e=one(q.explanations),o=q.options||[];
     return `<div class="pq"><div><b>Q${q.position}.</b> ${q.subject?`<small>[${esc(q.subject)}]</small>`:''}<span style="white-space:pre-wrap"> ${esc(q.body)}</span></div>${(q.image_urls||[]).map(u=>`<img src="${esc(u)}" alt="">`).join('')}`+
     (isNum(q)?`<div class="po${ans?' ok':''}">Numerical answer: ${ans&&k?esc(k.correct)+(+k.tolerance?' (&plusmn; '+esc(k.tolerance)+')':''):'__________'}</div>`:o.map((x,i)=>{const good=ans&&k&&k.correct===x;return `<div class="po${good?' ok':''}">${'ABCD'[i]}. ${x===('ABCD'[i])?'':esc(x)}${(q.option_images||[])[i]?`<img src="${esc(q.option_images[i])}" alt="">`:''}${good?' &#10004;':''}</div>`}).join(''))+
@@ -92,6 +136,7 @@ async function printPaper(t,qs,ans){
 }
 
 async function boot(){
+  await loadBrand();
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return loginView();
   const {data:me}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
@@ -100,7 +145,7 @@ async function boot(){
 }
 async function logout(){clearInterval(tick);clearInterval(beat);TOK=null;try{sessionStorage.removeItem('sc_tok')}catch(e){}await sb.auth.signOut();ME=null;loginView()}
 function loginView(m){
-  view(`<div class="box" style="max-width:420px;margin-top:40px"><h1 style="margin:0 0 4px;font-size:22px">NEET/JEE Study Circle</h1><p class="mut" style="margin-top:0">Online test portal</p>
+  view(`<div class="box login" style="max-width:420px;margin-top:40px"><h1 style="margin:0 0 4px;font-size:22px">${BR.logo1?`<span style="display:inline-block;background:#fff;border-radius:10px;padding:6px 14px;margin-bottom:10px">${imgTag(BR.logo1,64)}</span><br>`:''}${esc(BR.name)}</h1><p class="mut" style="margin-top:0">Online test portal</p>
   <form id="lf"><input id="u" placeholder="Roll number (admin: email)" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
   <button class="p" style="width:100%">Log in</button></form><p id="note">${esc(m||'')}</p><small>Forgot your password? Contact your institute.</small></div>`);
   $('#note').style.color='var(--no)';
@@ -114,7 +159,7 @@ async function studentHome(){
   clearInterval(tick);ex=null;
   let av='';try{if(ME.photo_path){const {data}=await sb.storage.from('student-photos').createSignedUrl(ME.photo_path,3600);if(data&&data.signedUrl)av=`<img class="av" src="${esc(data.signedUrl)}" alt="">`}}catch(e){}
   if(!av)av=`<span class="av">${esc((ME.full_name||ME.roll_no||'?').trim()[0].toUpperCase())}</span>`;
-  view(`<header><span class="who">${av}<span><b>NEET/JEE Study Circle</b><br><small>${esc(ME.full_name||'')} &middot; Roll ${esc(ME.roll_no)}${ME.class_name?' &middot; Class '+esc(ME.class_name):''}${ME.section?' &middot; Section '+esc(ME.section):''}</small></span></span><span><button id="lo">Log out</button></span></header><p id="note"></p><div id="list" class="box">Loading…</div>`);
+  view(`<header><span class="who">${hl()}${av}<span><b>${esc(BR.name)}</b><br><small>${esc(ME.full_name||'')} &middot; Roll ${esc(ME.roll_no)}${ME.class_name?' &middot; Class '+esc(ME.class_name):''}${ME.section?' &middot; Section '+esc(ME.section):''}</small></span></span><span><button id="lo">Log out</button></span></header><p id="note"></p><div id="list" class="box">Loading…</div>`);
   $('#lo').onclick=logout;
   const [t,a,r]=await Promise.all([sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false}),sb.from('attempts').select('*'),sb.from('results').select('*')]);
   if(t.error)return say(t.error.message,1);
@@ -183,7 +228,7 @@ async function startExam(t){
   view(`<header><span>${esc(ME.full_name||ME.roll_no)} · ${esc(t.title)}</span><span id="time"></span></header><div id="warn"></div>
   <main class="nosel"><section id="qbox" class="box"><small id="num"></small><div id="imgs"></div><p id="q" style="white-space:pre-wrap"></p><div id="opts"></div>
   <div class="row"><button id="prev">Previous</button><button id="clear">Clear</button><button id="mark">Mark for review</button><button class="p" id="next">Save &amp; next</button></div><p><small id="sv"></small></p></section>
-  <aside id="side" class="box"><div id="pal"></div><p><small>Green: answered · Red: seen, blank · Purple: review</small></p><button class="p" id="submit">Submit test</button></aside></main>`);
+  <aside id="side" class="box"><div id="pal"></div><div class="lg"><span><i style="background:#d9e1ec"></i>Not visited</span><span><i style="background:#c8372b"></i>Not answered</span><span><i style="background:#1f8a4c"></i>Answered</span><span><i style="background:#6a3fa0;border-radius:50%"></i>Marked for review</span></div><button class="p" id="submit">Submit test</button></aside></main>`);
   $('#prev').onclick=()=>show(Math.max(0,ex.cur-1));
   $('#next').onclick=()=>show(Math.min(ex.qs.length-1,ex.cur+1));
   $('#clear').onclick=()=>{cur().c=null;push();show(ex.cur)};
@@ -234,11 +279,36 @@ async function finish(){
 
 /* ---------- ADMIN ---------- */
 function adminView(tab='tests'){
-  view(`<header><b>NEET/JEE Study Circle · Admin</b><button id="lo">Log out</button></header>
-  <div class="tabs">${['tests','questions','students','results'].map(t=>`<button data-t="${t}" class="${t==tab?'p':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><p id="note"></p><div id="pane"></div>`);
+  view(`<header><span class="who">${hl()}<b>${esc(BR.name)} · Admin</b></span><button id="lo">Log out</button></header>
+  <div class="tabs">${['tests','questions','students','results','branding'].map(t=>`<button data-t="${t}" class="${t==tab?'p':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><p id="note"></p><div id="pane"></div>`);
   $('#lo').onclick=logout;$$('.tabs button').forEach(b=>b.onclick=()=>adminView(b.dataset.t));
-  ({tests:tTests,questions:tQuestions,students:tStudents,results:tResults})[tab]();
+  ({tests:tTests,questions:tQuestions,students:tStudents,results:tResults,branding:tBranding})[tab]();
 }
+async function tBranding(){
+  await loadBrand();const sch=await loadSch(true);
+  const {data:ps=[]}=await sb.from('profiles').select('school').eq('role','student');
+  const names=[...new Set([...ps.map(x=>x.school),...Object.keys(sch)].filter(Boolean))].sort();
+  const S={};names.forEach(n=>S[n]={display_name:(sch[n]&&sch[n].display_name)||'',logo:(sch[n]&&sch[n].logo)||''});
+  const B={logo1:BR.logo1,logo2:BR.logo2};
+  const prev=src=>src?`<span style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:inline-flex;margin:4px 0">${imgTag(src,60)}</span>`:'<small class="mut">No logo yet</small>';
+  pane(`<div class="box"><h3 style="margin-top:0">Institute branding</h3><small>Shown on the login page, the headers and every PDF. A clear image or transparent PNG works best. It is resized automatically.</small>
+  <div class="row"><input id="b-name" value="${esc(BR.name)}" placeholder="Institute name" style="min-width:240px"><input id="b-tag" value="${esc(BR.tag)}" placeholder="Tagline (optional)" style="min-width:240px"></div>
+  <div class="row" style="align-items:flex-start"><div><b>Main logo</b><br><small>Login page, headers and top left of PDFs</small><br><span id="p-logo1">${prev(B.logo1)}</span><br><input type="file" accept="image/*" id="f-logo1"> <button id="x-logo1">Remove</button></div>
+  <div style="margin-left:24px"><b>Second logo</b> (optional)<br><small>Top right of PDFs</small><br><span id="p-logo2">${prev(B.logo2)}</span><br><input type="file" accept="image/*" id="f-logo2"> <button id="x-logo2">Remove</button></div></div>
+  <div class="row"><button class="p" id="b-save">Save branding</button></div></div>
+  <div class="box"><h3 style="margin-top:0">School logos and names</h3><small>In a school's results PDF its logo goes on the left, your main logo on the right, and the school name is printed in bold. The list comes from the School column in the Students tab.</small>
+  ${names.length?names.map((n,i)=>`<div class="row" style="border-top:1px solid var(--line);padding-top:8px;align-items:flex-start"><b style="min-width:150px">${esc(n)}</b><div><input data-sdn="${i}" value="${esc(S[n].display_name)}" placeholder="Full school name for PDFs (optional)" style="min-width:240px"><br><small class="mut">If empty, "${esc(n)}" is printed.</small></div><span id="p-s${i}">${prev(S[n].logo)}</span><input type="file" accept="image/*" data-sf="${i}"><button data-sx="${i}">Remove logo</button></div>`).join(''):'<p class="mut">No schools yet. Add schools in the Students tab first.</p>'}</div>`);
+  const bad=e=>say(e.message||String(e),1);
+  ['logo1','logo2'].forEach(k=>{$('#f-'+k).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{B[k]=await logoData(f);$('#p-'+k).innerHTML=prev(B[k]);say('Logo ready. Tap Save branding.')}catch(x){bad(x)}};
+    $('#x-'+k).onclick=()=>{B[k]='';$('#p-'+k).innerHTML=prev('');say('Removed. Tap Save branding.')}});
+  $('#b-save').onclick=async()=>{const rows=[{key:'inst_name',value:$('#b-name').value.trim()||'NEET/JEE Study Circle'},{key:'inst_tag',value:$('#b-tag').value.trim()},{key:'logo1',value:B.logo1},{key:'logo2',value:B.logo2}];
+    const {error}=await sb.from('branding').upsert(rows);if(error)return bad(error);await loadBrand();say('Branding saved');adminView('branding')};
+  const saveS=async(n)=>{const {error}=await sb.from('school_logos').upsert({school:n,display_name:S[n].display_name||null,logo:S[n].logo||null});if(error)return bad(error);SCH=null;say('Saved '+n)};
+  $$('[data-sdn]').forEach(i=>i.onchange=()=>{const n=names[+i.dataset.sdn];S[n].display_name=i.value.trim();saveS(n)});
+  $$('[data-sf]').forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;const k=+i.dataset.sf,n=names[k];try{S[n].logo=await logoData(f);$('#p-s'+k).innerHTML=prev(S[n].logo);S[n].display_name=$(`[data-sdn="${k}"]`).value.trim();saveS(n)}catch(x){bad(x)}});
+  $$('[data-sx]').forEach(b=>b.onclick=()=>{const k=+b.dataset.sx,n=names[k];S[n].logo='';$('#p-s'+k).innerHTML=prev('');saveS(n)});
+}
+
 async function tTests(){
   const {data:ts=[],error}=await sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false});
   if(error)return say(error.message,1);
@@ -484,35 +554,57 @@ async function tResults(sel){
   const fopt=(arr,v)=>'<option value="">All</option>'+arr.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('');
   const rsAll=r.data||[],rs=rsAll.filter(x=>x.profiles&&okF(x.profiles)),at=a.data||[];let rank=0,prev=null;
   const rows=rs.map((x,i)=>{if(x.score!==prev){rank=i+1;prev=x.score}return{rank,roll:x.profiles.roll_no,name:x.profiles.full_name||'',slot:x.profiles.slot,score:x.score,school:x.profiles.school||'',batch:x.profiles.batch||'',cls:x.profiles.class_name||'',sec:x.profiles.section||''}});
-  pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
+  await loadSch();
+  pane(`<div class="box">${lh(RF.school||null)}<select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
   <div class="row"><label>Batch <select id="rf-b">${fopt(['NEET','JEE','KCET'],RF.batch)}</select></label><label>School <select id="rf-s">${fopt(uq('school'),RF.school)}</select></label><label>Class <select id="rf-c">${fopt(uq('class_name'),RF.cls)}</select></label><label>Section <select id="rf-e">${fopt(uq('section'),RF.sec)}</select></label></div>
   <p>${at.length} started, ${rsAll.length} submitted.${filtDesc?' Showing '+rs.length+' for '+esc(filtDesc)+'. Ranks below are within this group.':''}</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
-  <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>School</th><th>Batch</th><th>Class</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${esc(x.school)}</td><td>${esc(x.batch)}</td><td>${esc([x.cls,x.sec].filter(Boolean).join(' '))}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
+  <div class="box" style="margin:10px 0"><b>Results by group</b><br><small>Make a separate rank list or result sheets for one batch, school or class, ready to send to them.</small><div class="row"><label>Group by <select id="gb"><option value="batch">Batch</option><option value="school">School</option><option value="class_name">Class</option><option value="cs">Class and section</option></select></label><button class="p" id="gb-go">Show groups</button> <button id="gb-all">All groups in one PDF</button></div><div id="gb-list"></div></div>
+  <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
   $('#ts').onchange=e=>tResults(+e.target.value);
   [['rf-b','batch'],['rf-s','school'],['rf-c','cls'],['rf-e','sec']].forEach(([k,f])=>$('#'+k).onchange=e=>{RF[f]=e.target.value;tResults(id)});
   $('#rs').onclick=async()=>{const {data,error}=await sb.rpc('rescore_test',{p_test_id:id});if(error)return say(error.message,1);say('Re-scored '+data+' students');tResults(id)};
   $('#dl').onclick=()=>dlCSV('results'+(filtDesc?' - '+filtDesc.replace(/[^A-Za-z0-9 ]+/g,' '):'')+'.csv',[['Rank','Roll','Name','School','Batch','Class','Section','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.school,x.batch,x.cls,x.sec,x.slot,x.score])]);
   const dD=iso=>new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
-  const pdfBase=async()=>{
-    if(!REP||REP.id!=id||REP.fk!=JSON.stringify(RF))await $('#sr').onclick();
-    if(!REP||REP.id!=id||REP.fk!=JSON.stringify(RF))return null;
-    const sl=await sb.from('test_slots').select('slot,starts_at').eq('test_id',id);
-    const dates=[...new Set((sl.data||[]).map(x=>dD(x.starts_at)))].join(' / ');
-    const ppl=REP.people;let rk=0,pv=null;ppl.forEach((z,i)=>{if(z.marks!==pv){rk=i+1;pv=z.marks}z.rank=rk});
-    const n=ppl.length,avg=n?Math.round(ppl.reduce((a,z)=>a+z.marks,0)/n*100)/100:0;
-    return {...REP,n,avg,top:n?ppl[0].marks:0,maxm:REP.qs.length*(T.marks_right||0),dates};
-  };
   const cls=p=>[p.class_name,p.section].filter(Boolean).join(' ');
-  const TH='border:1px solid #888;padding:4px 6px;background:#eee;text-align:left',TD='border:1px solid #888;padding:4px 6px';
-  $('#rp').onclick=async()=>{const R=await pdfBase();if(!R)return;
-    printDoc(`<div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Rank list${R.filt?' &middot; '+esc(R.filt):''} &middot; Date: ${esc(R.dates)} &middot; Subjects: ${esc(R.subs.join(', '))}</div><div>Students: ${R.n} &middot; Maximum marks: ${R.maxm} &middot; Class average: ${R.avg} &middot; Top score: ${R.top}</div></div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead style="display:table-header-group"><tr>${['Rank','Roll','Name','School','Batch','Class','Slot',...R.subs.map(x=>x+' marks'),'Total'].map(h=>`<th style="${TH}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.people.map(z=>`<tr style="break-inside:avoid"><td style="${TD}">${z.rank}</td><td style="${TD}">${esc(z.p.roll_no)}</td><td style="${TD}">${esc(z.p.full_name||'')}</td><td style="${TD}">${esc(z.p.school||'')}</td><td style="${TD}">${esc(z.p.batch||'')}</td><td style="${TD}">${esc(cls(z.p))}</td><td style="${TD}">${esc(z.p.slot||'')}</td>${R.subs.map(x=>`<td style="${TD}">${R.mk(z.per[x])}</td>`).join('')}<td style="${TD}"><b>${z.marks}</b></td></tr>`).join('')}</tbody></table>`)};
-  $('#sp').onclick=async()=>{const R=await pdfBase();if(!R)return;
-    const pages=R.people.map((z,i)=>`<div class="${i<R.n-1?'pgb':''}" style="padding:6px 4px"><div style="text-align:center"><div style="font-size:13px;letter-spacing:1px">NEET/JEE STUDY CIRCLE</div><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Result sheet &middot; Date: ${esc(R.dates)}</div></div>
+  const TH='border:1px solid #0a2647;padding:5px 7px;background:#0a2647;color:#fff;text-align:left',TD='border:1px solid #9fb0c7;padding:4px 7px';
+  const hb=r=>r===1?'background:#fff3c4;':r===2?'background:#eceff3;':r===3?'background:#f6e3d3;':'';
+  const EMPTYF=JSON.stringify({batch:'',school:'',cls:'',sec:''});
+  const getFull=async()=>{
+    const keep={...RF};Object.assign(RF,{batch:'',school:'',cls:'',sec:''});
+    try{if(!REP||REP.id!=id||REP.fk!==EMPTYF)await $('#sr').onclick()}finally{Object.assign(RF,keep)}
+    return REP&&REP.id==id&&REP.fk===EMPTYF?REP:null;
+  };
+  let DATES=null;
+  const getDates=async()=>{if(DATES===null){const sl=await sb.from('test_slots').select('slot,starts_at').eq('test_id',id);DATES=[...new Set((sl.data||[]).map(x=>dD(x.starts_at)))].join(' / ')}return DATES};
+  const mkR=async(F,ppl,filt,school)=>{let rk=0,pv=null;const people=ppl.map(z=>({...z}));people.forEach((z,i)=>{if(z.marks!==pv){rk=i+1;pv=z.marks}z.rank=rk});
+    const n=people.length,avg=n?Math.round(people.reduce((x,z)=>x+z.marks,0)/n*100)/100:0;
+    return {...F,people,n,avg,top:n?people[0].marks:0,maxm:F.qs.length*(T.marks_right||0),dates:await getDates(),filt,school:school||null}};
+  const rankHTML=R=>`${lh(R.school)}<div style="text-align:center"><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Rank list${R.filt?' &middot; '+esc(R.filt):''} &middot; Date: ${esc(R.dates)} &middot; Subjects: ${esc(R.subs.join(', '))}</div><div>Students: ${R.n} &middot; Maximum marks: ${R.maxm} &middot; Class average: ${R.avg} &middot; Top score: ${R.top}</div></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead style="display:table-header-group"><tr>${['Rank','Roll','Name','School','Batch','Class','Slot',...R.subs.map(x=>x+' marks'),'Total'].map(h=>`<th style="${TH}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.people.map(z=>`<tr style="break-inside:avoid;${hb(z.rank)}"><td style="${TD}"><b>${z.rank}</b></td><td style="${TD}">${esc(z.p.roll_no)}</td><td style="${TD}">${esc(z.p.full_name||'')}</td><td style="${TD}">${esc(z.p.school||'')}</td><td style="${TD}">${esc(z.p.batch||'')}</td><td style="${TD}">${esc(cls(z.p))}</td><td style="${TD}">${esc(z.p.slot||'')}</td>${R.subs.map(x=>`<td style="${TD}">${R.mk(z.per[x])}</td>`).join('')}<td style="${TD}"><b>${z.marks}</b></td></tr>`).join('')}</tbody></table>`;
+  const sheetsHTML=R=>R.people.map((z,i)=>`<div class="${i<R.n-1?'pgb':''}" style="padding:6px 4px">${lh(R.school||z.p.school)}<div style="text-align:center"><h2 style="margin:2px 0">${esc(T.title)}</h2><div>Result sheet &middot; Date: ${esc(R.dates)}</div></div>
       <table style="width:100%;font-size:14px;margin:14px 0"><tr><td><b>Name:</b> ${esc(z.p.full_name||'')}</td><td><b>Roll no:</b> ${esc(z.p.roll_no)}</td></tr><tr><td><b>Class:</b> ${esc(cls(z.p)||'-')}</td><td><b>Slot:</b> ${esc(z.p.slot||'-')}</td></tr><tr><td><b>School:</b> ${esc(z.p.school||'-')}</td><td><b>Batch:</b> ${esc(z.p.batch||'-')}</td></tr></table>
-      <table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${['Subject','Correct','Incorrect','Not attempted','Marks'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>${R.subs.map(x=>{const c=z.per[x],mx=R.qs.filter(q=>(q.subject||'General')===x).length*(T.marks_right||0);return `<tr><td style="${TD}">${esc(x)}</td><td style="${TD}">${c.C}</td><td style="${TD}">${c.W}</td><td style="${TD}">${c.U}</td><td style="${TD}">${R.mk(c)} / ${mx}</td></tr>`}).join('')}<tr><td style="${TD}"><b>Total</b></td><td style="${TD}"><b>${z.tot.C}</b></td><td style="${TD}"><b>${z.tot.W}</b></td><td style="${TD}"><b>${z.tot.U}</b></td><td style="${TD}"><b>${z.marks} / ${R.maxm}</b></td></tr></table>
-      <p style="font-size:16px;margin-top:16px"><b>Rank${R.filt?' in '+esc(R.filt):''}: ${z.rank} of ${R.n}</b> &nbsp;&middot;&nbsp; Class average: ${R.avg} &nbsp;&middot;&nbsp; Top score: ${R.top}${R.maxm>0?' &nbsp;&middot;&nbsp; Percentage: '+Math.round(z.marks/R.maxm*1000)/10+'%':''}</p></div>`).join('');
-    printDoc(pages)};
+      <table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${['Subject','Correct','Incorrect','Not attempted','Marks'].map(h=>`<th style="${TH}">${h}</th>`).join('')}</tr>${R.subs.map(x=>{const c=z.per[x],mx=R.qs.filter(q=>(q.subject||'General')===x).length*(T.marks_right||0);return `<tr><td style="${TD}">${esc(x)}</td><td style="${TD}">${c.C}</td><td style="${TD}">${c.W}</td><td style="${TD}">${c.U}</td><td style="${TD}">${R.mk(c)} / ${mx}</td></tr>`}).join('')}<tr style="background:#fff3c4"><td style="${TD}"><b>Total</b></td><td style="${TD}"><b>${z.tot.C}</b></td><td style="${TD}"><b>${z.tot.W}</b></td><td style="${TD}"><b>${z.tot.U}</b></td><td style="${TD}"><b>${z.marks} / ${R.maxm}</b></td></tr></table>
+      <p style="font-size:16px;margin-top:16px;padding:8px 12px;background:#eef3fa;border-left:5px solid #c9a227"><b>Rank${R.filt?' in '+esc(R.filt):''}: ${z.rank} of ${R.n}</b> &nbsp;&middot;&nbsp; Class average: ${R.avg} &nbsp;&middot;&nbsp; Top score: ${R.top}${R.maxm>0?' &nbsp;&middot;&nbsp; Percentage: '+Math.round(z.marks/R.maxm*1000)/10+'%':''}</p></div>`).join('');
+  const csvRows=R=>[['Rank','Roll','Name','School','Batch','Class','Section','Slot',...R.subs.map(x=>x+' marks'),'Total'],...R.people.map(z=>[z.rank,z.p.roll_no,z.p.full_name||'',z.p.school||'',z.p.batch||'',z.p.class_name||'',z.p.section||'',z.p.slot||'',...R.subs.map(x=>R.mk(z.per[x])),z.marks])];
+  const curR=async()=>{const F=await getFull();if(!F)return null;await loadSch();return mkR(F,F.people.filter(z=>okF(z.p)),filtDesc,RF.school||null)};
+  $('#rp').onclick=async()=>{const R=await curR();if(R)printDoc(rankHTML(R))};
+  $('#sp').onclick=async()=>{const R=await curR();if(R)printDoc(sheetsHTML(R))};
+  // ---- results by group (batch, school, class)
+  let GROUPS=[];
+  const groupKey=(p,by)=>(by==='cs'?cls(p):p[by])||'(not set)';
+  const gname={batch:'Batch',school:'School',class_name:'Class',cs:'Class and section'};
+  const buildGroups=async()=>{const by=$('#gb').value,F=await getFull();if(!F)return null;const m=new Map();
+    F.people.forEach(z=>{const k=groupKey(z.p,by);if(!m.has(k))m.set(k,[]);m.get(k).push(z)});
+    GROUPS=[...m.entries()].sort((x,y)=>String(x[0]).localeCompare(String(y[0]),undefined,{numeric:true})).map(([k,ppl])=>({k,ppl,label:gname[by]+' '+k,school:by==='school'&&k!=='(not set)'?k:null}));await loadSch();return F};
+  const groupR=(F,g)=>mkR(F,g.ppl,g.label,g.school);
+  $('#gb-go').onclick=async()=>{say('Loading groups…');const F=await buildGroups();if(!F)return;say('');
+    $('#gb-list').innerHTML=GROUPS.length?`<div class="sc"><table><tr><th>${esc(gname[$('#gb').value])}</th><th>Students</th><th>Average</th><th>Top</th><th></th></tr>${GROUPS.map((g,i)=>`<tr><td>${esc(g.k)}</td><td>${g.ppl.length}</td><td>${Math.round(g.ppl.reduce((x,z)=>x+z.marks,0)/g.ppl.length*100)/100}</td><td>${g.ppl[0].marks}</td><td><button data-gr="${i}">Rank list PDF</button> <button data-gs="${i}">Result sheets PDF</button> <button data-gc="${i}">CSV</button></td></tr>`).join('')}</table></div>`:'<p class="mut">No submitted results yet.</p>';
+    $$('[data-gr]').forEach(b=>b.onclick=async()=>{const g=GROUPS[+b.dataset.gr];printDoc(rankHTML(await groupR(F,g)))});
+    $$('[data-gs]').forEach(b=>b.onclick=async()=>{const g=GROUPS[+b.dataset.gs];printDoc(sheetsHTML(await groupR(F,g)))});
+    $$('[data-gc]').forEach(b=>b.onclick=async()=>{const g=GROUPS[+b.dataset.gc];dlCSV((T.title+' - '+g.label).replace(/[^A-Za-z0-9 ]+/g,' ')+'.csv',csvRows(await groupR(F,g)))})};
+  $('#gb-all').onclick=async()=>{say('Building PDF…');const F=await buildGroups();if(!F)return;
+    if(!GROUPS.length)return say('No submitted results yet',1);
+    const parts=[];for(let i=0;i<GROUPS.length;i++)parts.push(`<div class="${i<GROUPS.length-1?'pgb':''}">${rankHTML(await groupR(F,GROUPS[i]))}</div>`);say('');printDoc(parts.join(''))};
   $('#al').onclick=async()=>{say('Loading activity log…');
     try{
       const ats=await fetchAll(()=>sb.from('attempts').select('id,student_id,submitted_at').eq('test_id',id).order('id'));
