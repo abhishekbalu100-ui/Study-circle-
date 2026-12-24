@@ -118,7 +118,8 @@ async function studentHome(){
   $('#lo').onclick=logout;
   const [t,a,r]=await Promise.all([sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false}),sb.from('attempts').select('*'),sb.from('results').select('*')]);
   if(t.error)return say(t.error.message,1);
-  const now=nowMs(),tests=(t.data||[]).filter(x=>!ME.batch||x.exam===ME.batch||x.open_to_all);
+  const okE=x=>(!(x.allowed_schools||[]).length||(x.allowed_schools||[]).includes(ME.school))&&(!(x.allowed_classes||[]).length||(x.allowed_classes||[]).includes(ME.class_name));
+  const now=nowMs(),tests=(t.data||[]).filter(x=>(!ME.batch||x.exam===ME.batch||x.open_to_all)&&okE(x));
   const relT=tests.filter(x=>(r.data||[]).some(y=>y.test_id==x.id)),stR=await Promise.all(relT.map(x=>sb.rpc('my_standing',{p_test:x.id}))),stand={};
   relT.forEach((x,i)=>{const d=stR[i]&&stR[i].data;if(d&&d[0])stand[x.id]=d[0]});
   $('#list').innerHTML=tests.length?tests.map(x=>{
@@ -241,22 +242,29 @@ function adminView(tab='tests'){
 async function tTests(){
   const {data:ts=[],error}=await sb.from('tests').select('*, test_slots(*)').order('id',{ascending:false});
   if(error)return say(error.message,1);
+  const sp=(await sb.from('profiles').select('school,class_name').eq('role','student')).data||[];
+  const uqs=(k,extra)=>[...new Set([...sp.map(p=>p[k]),...(extra||[])].filter(Boolean))].sort();
+  const eligBoxes=(attrS,attrC,t)=>{const aS=(t&&t.allowed_schools)||[],aC=(t&&t.allowed_classes)||[],S=uqs('school',aS),C=uqs('class_name',aC);
+    const cb=(a,v,on)=>`<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" ${a} value="${esc(v)}" ${on?'checked':''}> ${esc(v)}</label>`;
+    return `<div><b>Schools</b> <small>(tick none = students of every school)</small><br>${S.map(v=>cb(attrS,v,aS.includes(v))).join('')||'<small class="mut">No school set for any student yet. Set it in the Students tab.</small>'}</div>
+    <div style="margin-top:6px"><b>Classes</b> <small>(tick none = every class)</small><br>${C.map(v=>cb(attrC,v,aC.includes(v))).join('')||'<small class="mut">No class set for any student yet.</small>'}</div>`};
   pane(`<form id="nt" class="box"><h3 style="margin-top:0">New test</h3><input name="title" placeholder="Test name, e.g. NEET Biology Mock 1" required>
   <div class="row"><select name="exam"><option>NEET</option><option>JEE</option><option>KCET</option></select>
   <label>Minutes <input name="minutes" type="number" value="180" style="width:90px" required></label>
   <label>Right <input name="r" type="number" step="0.25" value="4" style="width:80px"></label>
   <label>Wrong <input name="w" type="number" step="0.25" value="-1" style="width:80px"></label>
-  <label title="Marks for a wrong numerical answer (JEE usually 0)">Numeric wrong <input name="nw" type="number" step="0.25" value="0" style="width:80px"></label></div><button class="p">Create test</button></form>`+
+  <label title="Marks for a wrong numerical answer (JEE usually 0)">Numeric wrong <input name="nw" type="number" step="0.25" value="0" style="width:80px"></label></div><details style="margin:8px 0"><summary><b>Who can take this test</b> (optional)</summary>${eligBoxes('name="sch"','name="cls"',null)}</details><button class="p">Create test</button></form>`+
   ts.map(t=>{const sl=n=>t.test_slots.find(s=>s.slot==n)||{};
     return `<div class="box"><div class="row" style="justify-content:space-between;margin:0"><span><b>${esc(t.title)}</b> <small>${t.exam} &middot; ${t.minutes} min &middot; +${t.marks_right}/${t.marks_wrong}</small></span><button data-dt="${t.id}" style="color:var(--no)">Delete test</button></div>
     <details><summary>Edit name, time and marks</summary><div class="row"><input data-et="${t.id}" value="${esc(t.title)}" style="min-width:220px;width:auto"><label>Minutes <input type="number" data-em="${t.id}" value="${t.minutes}" style="width:90px"></label><label>Right <input type="number" step="0.25" data-er="${t.id}" value="${t.marks_right}" style="width:80px"></label><label>Wrong <input type="number" step="0.25" data-ew="${t.id}" value="${t.marks_wrong}" style="width:80px"></label><label>Numeric wrong <input type="number" step="0.25" data-en="${t.id}" value="${t.numeric_wrong||0}" style="width:80px"></label><button data-ed="${t.id}">Save details</button></div><small>If students already submitted, open Results and tap Re-score after changing marks.</small></details>
     ${[1,2].map(n=>`<div class="row"><b>Slot ${n}</b><small>start</small><input type="datetime-local" data-s="${t.id}-${n}-a" value="${sl(n).starts_at?loc(sl(n).starts_at):''}"><small>end</small><input type="datetime-local" data-s="${t.id}-${n}-b" value="${sl(n).ends_at?loc(sl(n).ends_at):''}"><button data-save="${t.id}-${n}">Save</button>${sl(n).starts_at?`<button data-dslot="${t.id}-${n}" style="color:var(--no)">Delete slot</button>`:''}</div>`).join('')}
+    <details ${(t.allowed_schools||[]).length||(t.allowed_classes||[]).length?'open':''}><summary><b>Who can take this test:</b> ${(t.allowed_schools||[]).length?esc(t.allowed_schools.join(', ')):'all schools'} &middot; ${(t.allowed_classes||[]).length?'class '+esc(t.allowed_classes.join(', ')):'all classes'}</summary>${eligBoxes(`data-esch="${t.id}"`,`data-ecls="${t.id}"`,t)}<div class="row"><button data-elig="${t.id}">Save who can take this test</button></div></details>
     <div class="row"><label><input type="checkbox" data-ota="${t.id}" ${t.open_to_all?'checked':''}> Show to students of all batches (otherwise only ${esc(t.exam)} batch students see it)</label></div>
     <div class="row"><label><input type="checkbox" data-vis="${t.id}" ${t.results_visible?'checked':''}> Show results to students now</label></div>
     <div class="row"><small>Or release results automatically at</small><input type="datetime-local" data-rel="${t.id}" value="${t.release_at?loc(t.release_at):''}"><button data-relsave="${t.id}">Save</button><button data-relclr="${t.id}">Clear</button></div>
     <div class="row"><label><input type="checkbox" data-shq="${t.id}" ${t.shuffle_questions?'checked':''}> Shuffle question order for each student</label><label><input type="checkbox" data-sho="${t.id}" ${t.shuffle_options?'checked':''}> Shuffle options (A to D) for each student</label></div></div>`}).join(''));
   $('#nt').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);
-    const {error}=await sb.from('tests').insert({title:f.get('title'),exam:f.get('exam'),minutes:+f.get('minutes'),marks_right:+f.get('r'),marks_wrong:+f.get('w'),numeric_wrong:+f.get('nw')||0});
+    const {error}=await sb.from('tests').insert({title:f.get('title'),exam:f.get('exam'),minutes:+f.get('minutes'),marks_right:+f.get('r'),marks_wrong:+f.get('w'),numeric_wrong:+f.get('nw')||0,allowed_schools:f.getAll('sch').length?f.getAll('sch'):null,allowed_classes:f.getAll('cls').length?f.getAll('cls'):null});
     error?say(error.message,1):tTests()};
   $$('[data-save]').forEach(b=>b.onclick=async()=>{const [id,n]=b.dataset.save.split('-'),a=$(`[data-s="${id}-${n}-a"]`).value,z=$(`[data-s="${id}-${n}-b"]`).value;
     if(!a||!z)return say('Set both start and end time',1);if(new Date(z)<=new Date(a))return say('End must be after start',1);
@@ -278,6 +286,8 @@ async function tTests(){
   $$('[data-relsave]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.relsave,v=$(`[data-rel="${id}"]`).value;if(!v)return say('Pick a date and time first',1);
     const {error}=await sb.from('tests').update({release_at:new Date(v).toISOString()}).eq('id',id);say(error?error.message:'Results will be released automatically at that time',!!error)});
   $$('[data-relclr]').forEach(b=>b.onclick=async()=>{const id=+b.dataset.relclr;const {error}=await sb.from('tests').update({release_at:null}).eq('id',id);say(error?error.message:'Automatic release removed',!!error);if(!error)tTests()});
+  $$('[data-elig]').forEach(b=>b.onclick=async()=>{const tid=b.dataset.elig,g=a=>[...$$(`[${a}="${tid}"]`)].filter(c=>c.checked).map(c=>c.value);const sc=g('data-esch'),cl=g('data-ecls');
+    const {error}=await sb.from('tests').update({allowed_schools:sc.length?sc:null,allowed_classes:cl.length?cl:null}).eq('id',+tid);say(error?error.message:'Saved. '+(sc.length||cl.length?'Only the ticked schools and classes will see this test.':'Everyone eligible by batch will see this test.'),!!error);if(!error)tTests()});
   $$('[data-ota]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({open_to_all:c.checked}).eq('id',+c.dataset.ota);say(error?error.message:'Saved',!!error)});
   $$('[data-shq]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({shuffle_questions:c.checked}).eq('id',+c.dataset.shq);say(error?error.message:'Saved. Applies to students who start from now on',!!error)});
   $$('[data-sho]').forEach(c=>c.onchange=async()=>{const {error}=await sb.from('tests').update({shuffle_options:c.checked}).eq('id',+c.dataset.sho);say(error?error.message:'Saved. Applies to students who start from now on',!!error)});
