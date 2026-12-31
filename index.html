@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>NEET/JEE Study Circle</title>
+<html lang="en"><head><meta charset="utf-8"><title>NEET/JEE Study Circle</title><link rel="preconnect" href="https://gkpltpugzrywvowmwzyh.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b2a4a">
 <style>
 :root{--bg:#e3eaf3;--card:#fff;--ink:#14202e;--mut:#4f6074;--line:#bccadb;--acc:#1b4f94;--ok:#1f8a4c;--no:#c8372b;--rev:#6a3fa0;--navy:#0a2647;--navy2:#17477f;--gold:#c9a227;--tile:#e8eff8;--btn:#e9f0fa;--btnink:#0a2647;--th:#d3e0f0;--head:#0a2647;--zebra:rgba(27,79,148,.06);--sel:#d3e4fb}
@@ -144,7 +144,7 @@ function warnBar(m){const w=$('#warn');if(!w)return;w.innerHTML=m?`<div class="w
 document.addEventListener('visibilitychange',()=>{if(!ex||ex.done)return;if(document.hidden)logEv('tab_hidden');else warnBar('You left the test screen. This has been recorded ('+(ex.tabs||1)+' time(s)) and your teacher can see it.')});
 document.addEventListener('fullscreenchange',()=>{if(!ex||ex.done||!ex.fs)return;if(!document.fullscreenElement){logEv('fullscreen_exit');warnBar('You left full screen. This has been recorded. <button id="gofs">Return to full screen</button>');const g=$('#gofs');if(g)g.onclick=()=>document.documentElement.requestFullscreen().catch(()=>{})}});
 ['contextmenu','copy','cut','paste'].forEach(k=>document.addEventListener(k,e=>{if(ex&&!ex.done)e.preventDefault()}));
-async function fetchAll(mk){const out=[];for(let f=0;;f+=1000){const {data,error}=await mk().range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
+async function fetchAll(mk){const out=[];for(let f=0;;f+=6000){const pg=await Promise.all([0,1,2,3,4,5].map(k=>mk().range(f+k*1000,f+k*1000+999)));let last=false;for(const {data,error} of pg){if(error)throw error;out.push(...data);if(data.length<1000){last=true;break}}if(last)break}return out}
 const dlCSV=(name,rows)=>{const csv=rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));l.download=name;l.click()};
 function printDoc(inner){
   const d=document.createElement('div');d.id='pv';
@@ -184,8 +184,10 @@ function loginView(m){
   <button class="p" style="width:100%">Log in</button></form><p id="note">${esc(m||'')}</p><small>Forgot your password? Contact your institute.</small></div>`);
   $('#note').style.color='var(--no)';
   $('#lf').onsubmit=async e=>{e.preventDefault();say('Logging in…');
-    const {error}=await sb.auth.signInWithPassword({email:toEmail($('#u').value),password:$('#pw').value});
-    if(error)return say('Wrong roll number or password',1);try{sessionStorage.removeItem('sc_tok')}catch(e){}TOK=null;boot()};
+    let error;for(let n=0;n<5;n++){({error}=await sb.auth.signInWithPassword({email:toEmail($('#u').value),password:$('#pw').value}));
+      if(!error||!(error.status===429||/rate limit|too many|timeout|fetch/i.test(error.message||'')))break;
+      say('Many students are logging in at the same time. Please wait, trying again…');await new Promise(r=>setTimeout(r,2500+Math.random()*4000))}
+    if(error)return say(error.status===429?'Too many students are logging in right now. Wait one minute and try again.':'Wrong roll number or password',1);try{sessionStorage.removeItem('sc_tok')}catch(e){}TOK=null;boot()};
 }
 
 /* ---------- STUDENT ---------- */
@@ -295,8 +297,10 @@ function drawPal(){const i=ex.cur;
   if(sb0.length>1&&$('#sj'))$('#sj').replaceChildren(...sb0.map(n=>{const b=document.createElement('button');b.className='chip'+(ex.qs[i].subject===n?' on':'');b.textContent=n;b.onclick=()=>show(ex.qs.findIndex(x=>x.subject===n));return b}));
   let na=0,nn=0,nm=0,nv=0;ex.qs.forEach((x,k)=>{const y=ex.ans[x.id]||{};if(y.m)nm++;else if(y.c)na++;else if(ex.seen.has(k))nn++;else nv++});
   if($('#cnt'))$('#cnt').innerHTML=`<b style="color:#1f8a4c">${na}</b> answered &middot; <b style="color:#c8372b">${nn}</b> not answered &middot; <b style="color:#6a3fa0">${nm}</b> marked &middot; <b>${nv}</b> not visited`;$('#pal').replaceChildren(...ex.qs.map((x,k)=>{const y=ex.ans[x.id]||{},b=document.createElement('button');b.textContent=k+1;b.className=(y.m?'rev':y.c?'done':ex.seen.has(k)?'seen':'')+(k===i?' cur':'');b.onclick=()=>show(k);return b}))}
+const PRE={};
 function show(i){
   ex.cur=i;ex.seen.add(i);const q=ex.qs[i],a=ex.ans[q.id]||{};
+  for(let k=1;k<=3;k++){const n=ex.qs[i+k];if(n)(n.image_urls||[]).forEach(u=>{if(!PRE[u]){PRE[u]=new Image();PRE[u].src=u}})}
   $('#num').textContent=`Question ${i+1} of ${ex.qs.length}${q.subject?' \u00b7 '+q.subject:''}`;
   $('#imgs').replaceChildren(...(q.image_urls||[]).map(u=>{const im=document.createElement('img');im.src=u;im.alt='Question image';return im}));
   $('#q').innerHTML=qHTML(q.body);
@@ -337,10 +341,31 @@ async function finish(){
 /* ---------- ADMIN ---------- */
 function adminView(tab='tests'){
   view(`<header><span class="who">${hl()}<b>${esc(BR.name)} · Admin</b></span><button id="lo">Log out</button></header>
-  <div class="tabs">${['tests','questions','students','results','branding'].map(t=>`<button data-t="${t}" class="${t==tab?'p':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><p id="note"></p><div id="pane"></div>`);
+  <div class="tabs">${['tests','questions','students','results','branding','usage'].map(t=>`<button data-t="${t}" class="${t==tab?'p':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><p id="note"></p><div id="pane"></div>`);
   $('#lo').onclick=logout;$$('.tabs button').forEach(b=>b.onclick=()=>adminView(b.dataset.t));
-  ({tests:tTests,questions:tQuestions,students:tStudents,results:tResults,branding:tBranding})[tab]();
+  ({tests:tTests,questions:tQuestions,students:tStudents,results:tResults,branding:tBranding,usage:tUsage})[tab]();
 }
+async function tUsage(){
+  pane('<div class="box">Checking usage…</div>');
+  const {data:u,error}=await sb.rpc('admin_usage');
+  if(error)return pane(`<div class="box"><b>Usage is not set up yet.</b><p>Run the file <b>usage.sql</b> once in Supabase &gt; SQL Editor, then open this tab again.</p><small>${esc(error.message)}</small></div>`);
+  const MB=1048576,GB=1073741824,PL={free:{n:'Free',db:500*MB,st:1*GB,eg:5*GB},pro:{n:'Pro',db:8*GB,st:100*GB,eg:250*GB}};
+  const fm=b=>b>=GB?(b/GB).toFixed(2)+' GB':(b/MB).toFixed(1)+' MB';
+  const bar=(lab,used,lim)=>{const p=Math.min(100,used/lim*100),c=p>=90?'#c8372b':p>=70?'#d9a400':'#1f8a4c';return `<div style="margin:10px 0"><b>${lab}</b> <small>${fm(used)} of ${fm(lim)} (${p.toFixed(1)}%)</small><div style="background:#e3e9f2;border-radius:8px;height:14px;overflow:hidden"><div style="width:${p}%;height:100%;background:${c}"></div></div></div>`};
+  const st=Object.values(u.storage||{}).reduce((a,b)=>a+Number(b),0),tb=Object.entries(u.tables||{}).sort((a,b)=>b[1]-a[1]).slice(0,6),cn=u.counts||{};
+  const bpr=cn.responses?Number((u.tables||{}).responses||0)/cn.responses:200;
+  const draw=()=>{const pl=PL[$('#pl').value],S=+$('#us').value||0,D=+$('#ud').value||0,Q=+$('#uq').value||0,P=+$('#up').value||0,K=+$('#uk').value||0;
+    const perTest=S*Q*bpr,perStu=(Q*2+P*K+100)*1024,eg=perStu*S*D;
+    $('#ub').innerHTML=bar('Database',Number(u.db_bytes),pl.db)+bar('File storage (pictures, logos, photos)',st,pl.st)+
+     `<h4>Monthly bandwidth estimate</h4>${bar('Bandwidth per month (estimate)',eg,pl.eg)}<small>About ${(perStu/MB).toFixed(1)} MB per student per test. Bandwidth cannot be read from the database, so check the real figure in Supabase &gt; Reports.</small>
+     <h4>Growth</h4><p>Each test day adds about <b>${fm(perTest)}</b> to the database. Space left on the ${pl.n} plan lasts about <b>${perTest?Math.max(0,Math.floor((pl.db-Number(u.db_bytes))/perTest)):'-'} test days</b>.</p>`};
+  pane(`<div class="box"><h3 style="margin-top:0">Usage</h3><div class="row"><label>Plan <select id="pl"><option value="free">Free</option><option value="pro">Pro</option></select></label></div>
+   <div id="ub"></div><details open><summary><b>What if?</b> Change these numbers for your plan</summary><div class="row">
+   <label>Students <input type="number" id="us" value="150" style="width:80px"></label><label>Test days a month <input type="number" id="ud" value="26" style="width:80px"></label>
+   <label>Questions per test <input type="number" id="uq" value="90" style="width:80px"></label><label>Pictures per test <input type="number" id="up" value="0" style="width:80px"></label><label>KB per picture <input type="number" id="uk" value="100" style="width:80px"></label></div></details>
+   <h4>Biggest tables</h4><div class="sc"><table><tr><th>Table</th><th>Size</th></tr>${tb.map(([n,b])=>`<tr><td>${esc(n)}</td><td>${fm(Number(b))}</td></tr>`).join('')}</table></div>
+   <p><small>${cn.students||0} students &middot; ${cn.tests||0} tests &middot; ${cn.questions||0} questions &middot; ${cn.attempts||0} attempts &middot; ${cn.responses||0} saved answers. Green is fine, amber is above 70%, red is above 90%.</small></p></div>`);
+  ['#pl','#us','#ud','#uq','#up','#uk'].forEach(i=>$(i).oninput=draw);draw()}
 async function tBranding(){
   await loadBrand();const sch=await loadSch(true);
   const {data:ps=[]}=await sb.from('profiles').select('school').eq('role','student');
