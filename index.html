@@ -454,11 +454,18 @@ function parseCSV(t,d){const rows=[];let r=[],f='',q=false;
   if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
 function shrink(f,max=1400){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const s=Math.min(1,max/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('Could not read image')),'image/jpeg',0.88)};im.onerror=()=>no(new Error('Not an image'));im.src=u})}
 async function tQuestions(sel){
-  const {data:ts=[]}=await sb.from('tests').select('id,title,exam,minutes,marks_right,marks_wrong,test_type,subjects,chapters').order('id',{ascending:false});
-  if(!ts.length)return pane('<p class="box">Create a test first.</p>');
+  let warn='';
+  let tr=await sb.from('tests').select('id,title,exam,minutes,marks_right,marks_wrong,test_type,subjects,chapters').order('id',{ascending:false});
+  if(tr.error){warn+=`<p class="box" style="border-left:4px solid #b00020"><b>Database needs one update.</b> Run <code>test_scope.sql</code> once in Supabase > SQL Editor. (${esc(tr.error.message)})</p>`;tr=await sb.from('tests').select('id,title,exam,minutes,marks_right,marks_wrong').order('id',{ascending:false})}
+  if(tr.error)return pane(`<p class="box" style="border-left:4px solid #b00020">Could not load tests: ${esc(tr.error.message)}</p>`);
+  const ts=tr.data||[];
+  if(!ts.length)return pane(warn+'<p class="box">Create a test first.</p>');
   const id=sel||ts[0].id;
-  const {data:qs=[]}=await sb.from('questions').select('id,position,subject,chapter,qtype,body,options,image_urls,option_images,answer_keys(correct,tolerance),explanations(body)').eq('test_id',id).order('position');
-  pane(`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
+  let qr=await sb.from('questions').select('id,position,subject,chapter,qtype,body,options,image_urls,option_images,answer_keys(correct,tolerance),explanations(body)').eq('test_id',id).order('position');
+  if(qr.error){warn+=`<p class="box" style="border-left:4px solid #b00020"><b>Database needs one update.</b> Run <code>chapter.sql</code> once in Supabase > SQL Editor. (${esc(qr.error.message)})</p>`;qr=await sb.from('questions').select('id,position,subject,qtype,body,options,image_urls,option_images,answer_keys(correct,tolerance),explanations(body)').eq('test_id',id).order('position')}
+  if(qr.error)return pane(warn+`<p class="box" style="border-left:4px solid #b00020">Could not load questions: ${esc(qr.error.message)}</p>`);
+  const qs=qr.data||[];
+  pane(warn+`<div class="box"><select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
   <p>${qs.length} questions in this test.</p><p><small>Paste rows from Excel or Google Sheets, or choose a CSV file. Columns in this order: Question, A, B, C, D, Correct (A, B, C or D), Image links (optional, separate with |), Explanation (optional), Subject (optional), Allowed error (optional), Chapter (optional). For a numerical-answer question (JEE) leave A to D empty and write the number in the Correct column. For a question that is only a picture, leave Question empty, and if the options are inside the picture write A, B, C, D as the options. Then add the pictures with the Add image button below each question.</small></p>
   <textarea id="csv" rows="6" placeholder="Paste questions here"></textarea><input type="file" id="fl" accept=".csv,.txt"><br><button class="p" id="up">Add questions</button></div>
   <datalist id="subs">${SUBS.map(x=>`<option value="${x}">`).join('')}</datalist>
