@@ -274,7 +274,7 @@ async function startExam(t){
   if(qs.error)return say(qs.error.message,1);
   const ans={};(rs.data||[]).forEach(r=>ans[r.question_id]={c:r.chosen,m:r.marked});
   let list=qs.data;
-  if(t.shuffle_questions){const pm=shuf(list.length,att.id*7919+13);list=pm.map(k=>list[k])}
+  if(t.shuffle_questions){const g=[],ix={};list.forEach(q=>{const k=q.subject||'';if(!(k in ix)){ix[k]=g.length;g.push([])}g[ix[k]].push(q)});list=g.flatMap((a,gi)=>shuf(a.length,att.id*7919+13+gi).map(k=>a[k]))}
   list.forEach(q=>{const n=(q.options||[]).length;q.ord=(t.shuffle_options&&!isNum(q)&&n>1&&!fixedOpts(q))?shuf(n,att.id*100003+q.id):[...Array(n).keys()]});
   ex={t,att,qs:list,ans,cur:0,seen:new Set([0]),pend:new Set(),busy:false,done:false,end:new Date(att.started_at).getTime()+t.minutes*60000,sure:false,tabs:0,fs:false};
   if((rs.data||[]).length||nowMs()-new Date(att.started_at).getTime()>90000)sb.rpc('log_event',{p_attempt:att.id,p_kind:'resumed'}).then(()=>{},()=>{});
@@ -640,9 +640,17 @@ async function tStudents(){
     say(error||!data||data.error?((data&&data.error)||(error&&error.message)||'Failed'):'Password changed',!!(error||!data||data.error))});
 }
 async function tResults(sel){
-  const {data:ts=[]}=await sb.from('tests').select('id,title,marks_right,marks_wrong,numeric_wrong,test_type,subjects,chapters').order('id',{ascending:false});
+  const tq=await sb.from('tests').select('id,title,marks_right,marks_wrong,numeric_wrong,test_type,subjects,chapters').order('id',{ascending:false});
+  if(tq.error)return pane('<p class="box" style="border-left:4px solid #b00020">Could not load tests: '+esc(tq.error.message)+'</p>');
+  const ts=tq.data||[];
   if(!ts.length)return pane('<p class="box">No tests yet.</p>');
   const id=sel||ts[0].id,T=ts.find(x=>x.id==id);
+  let fin='';{const fr=await sb.rpc('finalize_expired',{p_test:id});if(fr.error){if(/finalize_expired/.test(fr.error.message))fin='needs_sql'}else if(fr.data>0)fin=fr.data}
+  const np=await sb.from('attempts').select('id,started_at,profiles(roll_no,full_name)').eq('test_id',id).is('submitted_at',null);
+  const npd=np.data||[];let nb='';
+  if(fin==='needs_sql')nb+='<p class="box" style="border-left:4px solid #b00020">Run <code>finalize.sql</code> once in Supabase > SQL Editor, so students who never pressed Submit are scored automatically.</p>';
+  else if(fin>0)nb+=`<p class="box" style="border-left:4px solid #2f855a"><b>${fin} student(s)</b> had not pressed Submit and their time was over. Their saved answers were scored and are included below.</p>`;
+  if(npd.length)nb+=`<p class="box" style="border-left:4px solid #d97706"><b>${npd.length} still in progress</b> (their time is not over yet): ${npd.map(x=>esc((x.profiles&&x.profiles.roll_no)||'?')+(x.profiles&&x.profiles.full_name?' '+esc(x.profiles.full_name):'')).join(', ')}.<br><small>Once their time ends, open this tab again and they are scored automatically.</small></p>`;
   const [r,a]=await Promise.all([sb.from('results').select('score,profiles(roll_no,full_name,slot,school,batch,class_name,section)').eq('test_id',id).order('score',{ascending:false}),sb.from('attempts').select('id,submitted_at').eq('test_id',id)]);
   const allP=(await sb.from('profiles').select('school,batch,class_name,section').eq('role','student')).data||[];
   const okF=p=>(!RF.batch||p.batch==RF.batch)&&(!RF.school||p.school==RF.school)&&(!RF.cls||p.class_name==RF.cls)&&(!RF.sec||p.section==RF.sec);
@@ -654,11 +662,21 @@ async function tResults(sel){
   await loadSch();
   pane(`<div class="box">${lh(RF.school||null)}${scopeHTML(T,1)}<select id="ts">${ts.map(t=>`<option value="${t.id}" ${t.id==id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
   <div class="row"><label>Batch <select id="rf-b">${fopt(['NEET','JEE','KCET'],RF.batch)}</select></label><label>School <select id="rf-s">${fopt(uq('school'),RF.school)}</select></label><label>Class <select id="rf-c">${fopt(uq('class_name'),RF.cls)}</select></label><label>Section <select id="rf-e">${fopt(uq('section'),RF.sec)}</select></label></div>
-  <p>${at.length} started, ${rsAll.length} submitted.${filtDesc?' Showing '+rs.length+' for '+esc(filtDesc)+'. Ranks below are within this group.':''}</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
+  ${nb}<p>${at.length} started, ${rsAll.length} submitted.${filtDesc?' Showing '+rs.length+' for '+esc(filtDesc)+'. Ranks below are within this group.':''}</p><button id="dl">Download CSV</button> <button id="rs">Re-score after fixing an answer</button> <button class="p" id="sr">Subject-wise and question report</button> <button id="al">Activity log</button><br><button id="rp">Rank list PDF</button> <button id="sp">Student result sheets PDF</button>
   <div class="box" style="margin:10px 0"><b>Results by group</b><br><small>Make a separate rank list or result sheets for one batch, school or class, ready to send to them.</small><div class="row"><label>Group by <select id="gb"><option value="batch">Batch</option><option value="school">School</option><option value="class_name">Class</option><option value="cs">Class and section</option></select></label><button class="p" id="gb-go">Show groups</button> <button id="gb-all">All groups in one PDF</button></div><div id="gb-list"></div></div>
+  <div class="box" style="margin:10px 0"><b>Let a student start fresh</b><br><small>If a student submitted by mistake (or got stuck), type the roll number. Their answers and score for the test selected above are erased and they can take it again from the beginning, with a new timer.</small><div class="row"><input id="rt-roll" placeholder="Roll number" style="max-width:200px"><button class="p" id="rt-go">Allow fresh start</button></div></div>
   <div class="sc"><table><tr><th>Rank</th><th>Roll</th><th>Name</th><th>Slot</th><th>Score</th></tr>${rows.map(x=>`<tr><td>${x.rank}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${x.slot||''}</td><td>${x.score}</td></tr>`).join('')}</table></div></div><div id="rep"></div>`);
   $('#ts').onchange=e=>tResults(+e.target.value);
   [['rf-b','batch'],['rf-s','school'],['rf-c','cls'],['rf-e','sec']].forEach(([k,f])=>$('#'+k).onchange=e=>{RF[f]=e.target.value;tResults(id)});
+  $('#rt-go').onclick=async()=>{const roll=$('#rt-roll').value.trim();if(!roll)return say('Type the roll number first.',1);
+    const pr=await sb.from('profiles').select('id,full_name,roll_no').eq('roll_no',roll).eq('role','student');
+    if(pr.error)return say(pr.error.message,1);if(!pr.data||pr.data.length!==1)return say(pr.data&&pr.data.length>1?'More than one student has this roll number.':'No student found with roll number '+roll+'.',1);
+    const p=pr.data[0],ar=await sb.from('attempts').select('id,submitted_at').eq('test_id',id).eq('student_id',p.id);
+    if(ar.error)return say(ar.error.message,1);if(!ar.data||!ar.data.length)return say((p.full_name||roll)+' has not started this test, so there is nothing to reset.',1);
+    const a0=ar.data[0];
+    if(!confirm('Let '+(p.full_name||'')+' (roll '+roll+') start "'+T.title+'" fresh?\n\nTheir attempt ('+(a0.submitted_at?'submitted':'in progress')+') with all answers and the score will be erased. This cannot be undone.'))return;
+    const {error}=await sb.rpc('allow_retake',{p_test:id,p_student:p.id});
+    say(error?error.message:(p.full_name||roll)+' can now start the test fresh.',!!error);if(!error)tResults(id)};
   $('#rs').onclick=async()=>{const {data,error}=await sb.rpc('rescore_test',{p_test_id:id});if(error)return say(error.message,1);say('Re-scored '+data+' students');tResults(id)};
   $('#dl').onclick=()=>dlCSV('results'+(filtDesc?' - '+filtDesc.replace(/[^A-Za-z0-9 ]+/g,' '):'')+'.csv',[['Rank','Roll','Name','School','Batch','Class','Section','Slot','Score'],...rows.map(x=>[x.rank,x.roll,x.name,x.school,x.batch,x.cls,x.sec,x.slot,x.score])]);
   const dD=iso=>new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
